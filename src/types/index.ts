@@ -29,6 +29,18 @@ export interface Budget {
   updated_at: string;
 }
 
+/** 一键记账的手动模板；amount 为 null 表示「金额自填」型，点按后只预填表单 */
+export interface QuickTemplate {
+  id: number;
+  type: TransactionType;
+  amount: number | null;
+  category_name: string;
+  note: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface MonthlySummary {
   totalExpense: number;
   totalIncome: number;

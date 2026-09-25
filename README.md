@@ -18,13 +18,14 @@ app/                 expo-router 页面
   _layout.tsx        根布局：dayjs 中文、数据库预热（仅 Web）、OTA 更新提示、桌面限宽
   (tabs)/            首页(index) / 记账(record) / 统计(statistics) / 我的(profile)
 src/
-  components/        金额键盘、分类格子、日期选择、饼图、滑动行、更新弹窗
+  components/        金额键盘、分类格子、日期选择、饼图、滑动行、更新弹窗、一键记账推荐条
   database/          index.ts（打开库）、seed.ts（建表与预设分类）、
-                     transactions / categories / budgets / settings（数据访问层）、
+                     transactions / categories / budgets / settings / quickTemplates（数据访问层）、
                      backup.ts（备份/恢复）、backupFormat.ts（备份文件解析校验，纯函数）
   context/           主题（持久化到 settings 表）
   state/             首页 → 记账页的"编辑请求"传递
-  utils/             showAlert、saveTextFile、金额键盘规则、按天分组、日期区间、LIKE 转义（均配单元测试）
+  utils/             showAlert、saveTextFile、金额键盘规则、按天分组、日期区间、LIKE 转义（均配单元测试）、
+                     quickAdd（一键记账推荐与入账）、appShortcuts（桌面图标快捷菜单同步）
 scripts/
   web-preview.js     Web 预览代理（见下文）
   patch-expo-sqlite-web.js   postinstall 补丁（见下文）
@@ -80,6 +81,28 @@ npm run e2e:web features    # 只跑编辑 / 备份 / 恢复
 
 截图和下载产物在 `scripts/e2e/reports/`（已忽略提交）。找不到浏览器时可用环境变量 `CHROME_PATH` 指定。
 
+## 一键记账
+
+针对"经常记、金额固定"的开销（通勤、出勤补贴等）省去选分类、敲金额的重复操作。
+
+- **入口**：记一笔弹窗顶部一排推荐卡片；桌面图标长按菜单（iOS / Android，最多 3 个快捷入账 + 1 个记一笔）。
+- **自动推荐**：最近 90 天内「类型+分类+金额」出现 ≥3 次的组合，按频次排前，最多 6 个；
+  一键入账会带上该组合下最常出现的备注。新用户或没有高频记录时整行自动隐藏。
+- **手动模板**：长按首页任意账单 →「设为一键记账」，可选固定金额或金额自填两种；
+  长按弹窗里的模板卡片可编辑（金额清零保存即变为金额自填）或删除。模板排推荐条最前（带 📌），并覆盖同组合的自动推荐。
+- **防误触**：一键入账后的 Toast 带「撤销」按钮（约 5 秒内可点），点了直接删掉刚插入的记录。
+- 首次出现自动推荐时会显示一行小字说明（展示一次后写入 settings 不再出现）。
+
+## 数据
+
+SQLite 文件 `billmemo.db`，五张表：`transactions`（账单）、`categories`（分类）、`budgets`（月度预算，按月唯一）、
+`settings`（键值对，目前存主题、一键记账引导标记）、`quick_templates`（一键记账手动模板，amount 为 NULL 表示金额自填型）。
+
+- 「备份全部数据」导出 JSON（含五张表，备份格式 v2），「从备份恢复」校验后整体覆盖，在一个事务里完成；
+  v1 旧备份导入时按"没有模板"处理，完全兼容。
+- 「导出账单 CSV」只用于在表格软件里查看，不是恢复格式。
+- 账单表存的是分类**名称**而不是 id。以后若做分类重命名，必须同步更新历史记录。
+
 ## 发布
 
 ```bash
@@ -89,18 +112,13 @@ eas build -p android --profile production   # 正式包（channel: production）
 ```
 
 - 发新版本前改 `app.json` 和 `package.json` 里的 `version`，「我的」页显示的就是它。
+- 1.4.0 起新增原生依赖 `expo-quick-actions`（桌面图标快捷菜单），**必须重新出原生包**（EAS build 或新开发构建），
+  纯 OTA 推送不会包含新的原生模块；本地开发需先 `npx expo prebuild` 或用新的开发构建。
 - 「检查更新」只在 EAS 构建的独立安装包里有效；Expo Go、开发构建和 Web 会给出提示。
-
-## 数据
-
-SQLite 文件 `billmemo.db`，四张表：`transactions`（账单）、`categories`（分类）、`budgets`（月度预算，按月唯一）、
-`settings`（键值对，目前存主题）。
-
-- 「备份全部数据」导出 JSON（含四张表），「从备份恢复」校验后整体覆盖，在一个事务里完成。
-- 「导出账单 CSV」只用于在表格软件里查看，不是恢复格式。
-- 账单表存的是分类**名称**而不是 id。以后若做分类重命名，必须同步更新历史记录。
 
 ## 已知限制
 
 - 分类不可自定义（预设 7 个支出、4 个收入）。
 - 使用的 `Swipeable` 已被 react-native-gesture-handler 标记废弃，升级该库前需换成 `ReanimatedSwipeable`。
+- 桌面图标快捷菜单：Android 上快捷项不显示小图标（需配置 adaptive icon 资源）；
+  iOS 18+ 部分系统上点击快捷项无响应是 expo-quick-actions 的上游未修复问题（应用内一键记账不受影响）。

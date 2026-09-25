@@ -12,6 +12,8 @@ import { FlashList } from '@shopify/flash-list';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useQuickActionCallback } from 'expo-quick-actions/hooks';
+import type { Action } from 'expo-quick-actions';
 import dayjs from 'dayjs';
 import { SummaryCard } from '../../src/components/SummaryCard';
 import { TransactionItem } from '../../src/components/TransactionItem';
@@ -25,6 +27,17 @@ import {
   listTransactionsBetween,
   searchTransactions,
 } from '../../src/database/transactions';
+import {
+  findFixedTemplate,
+  insertQuickTemplate,
+  updateQuickTemplate,
+} from '../../src/database/quickTemplates';
+import {
+  buildQuickItems,
+  isOneShot,
+  recordQuickItem,
+} from '../../src/utils/quickAdd';
+import { syncAppShortcuts } from '../../src/utils/appShortcuts';
 import { requestEdit } from '../../src/state/editRequest';
 import { useTheme } from '../../src/context/ThemeContext';
 import { cardShadow } from '../../src/constants/shadows';
@@ -48,8 +61,9 @@ export default function HomeScreen() {
   const [searchResults, setSearchResults] = useState<DailyGroup[] | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [sheetSeq, setSheetSeq] = useState(0);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; undoId?: number } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const undoIdRef = useRef<number | null>(null);
 
   // 悬浮按钮在滚动期间隐藏，避免盖住正在看的金额；停止滚动约半秒后浮现
   const [fabOpacity] = useState(() => new Animated.Value(1));
@@ -83,10 +97,12 @@ export default function HomeScreen() {
     setSheetVisible(true);
   }, []);
 
-  const showToast = useCallback((message: string) => {
+  /** undoId 存在时 Toast 带「撤销」按钮并停留更久，点击即删除刚插入的记录 */
+  const showToast = useCallback((message: string, undoId?: number) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    setToast(message);
-    toastTimer.current = setTimeout(() => setToast(null), 2000);
+    undoIdRef.current = undoId ?? null;
+    setToast(undoId != null ? { message, undoId } : { message });
+    toastTimer.current = setTimeout(() => setToast(null), undoId != null ? 5200 : 2000);
   }, []);
   const currentMonth = dayjs().format('YYYY年M月');
 
@@ -105,6 +121,9 @@ export default function HomeScreen() {
 
     setGroups(groupByDate(transactions));
     setSummary({ totalExpense, totalIncome, balance: totalIncome - totalExpense });
+
+    // 数据变了，桌面图标的快捷记账菜单也跟着刷新
+    syncAppShortcuts(buildQuickItems());
   }, []);
 
   useFocusEffect(
@@ -112,6 +131,16 @@ export default function HomeScreen() {
       loadData();
     }, [loadData]),
   );
+
+  const undoLastInsert = useCallback(() => {
+    const id = undoIdRef.current;
+    if (id == null) return;
+    undoIdRef.current = null;
+    deleteTransaction(id);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    loadData();
+    showToast('已撤销刚才的记录');
+  }, [loadData, showToast]);
 
   const handleDelete = useCallback(
     (transaction: Transaction) => {
@@ -139,6 +168,77 @@ export default function HomeScreen() {
     },
     [openSheet],
   );
+
+  /** 长按账单 → 设为一键记账模板（固定金额或金额自填两种） */
+  const handleSetQuickTemplate = useCallback(
+    (transaction: Transaction) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      const { type, amount, category_name, note } = transaction;
+      const now = dayjs().format('YYYY-MM-DD HH:mm:ss');
+      const desc = `${type === 'expense' ? '支出' : '收入'} · ${category_name} · ¥${amount.toFixed(2)}${note ? ` · ${note}` : ''}`;
+
+      const saveFixed = () => {
+        const existing = findFixedTemplate(type, category_name, amount);
+        if (existing) {
+          updateQuickTemplate(
+            existing.id,
+            { type, amount, category_name, note },
+            now,
+          );
+          showToast('已更新一键模板');
+        } else {
+          insertQuickTemplate({ type, amount, category_name, note }, now);
+          showToast('已添加一键模板');
+        }
+        syncAppShortcuts(buildQuickItems());
+      };
+      const saveVariable = () => {
+        insertQuickTemplate({ type, amount: null, category_name, note }, now);
+        showToast('已添加金额自填模板');
+        syncAppShortcuts(buildQuickItems());
+      };
+
+      showAlert('设为一键记账', desc, [
+        { text: '取消', style: 'cancel' },
+        { text: '金额自填', onPress: saveVariable },
+        { text: `固定 ¥${amount.toFixed(2)}`, onPress: saveFixed },
+      ]);
+    },
+    [showToast],
+  );
+
+  // 桌面图标快捷方式：点快捷项直接入账（和弹窗里的一键同一个通路），「记一笔」则打开弹窗。
+  // 钩子对冷启动和前台事件都会回调，且依赖回调引用，这里全部用稳定引用 + 短时间去重防止重复入账。
+  const lastShortcutTap = useRef({ key: '', at: 0 });
+  const handleQuickAction = useCallback(
+    (action: Action) => {
+      const params = (action?.params ?? {}) as Record<string, unknown>;
+      const key = String(params.purecashQuick ?? '') + String(params.index ?? '');
+      const tappedAt = Date.now();
+      if (
+        key === lastShortcutTap.current.key &&
+        tappedAt - lastShortcutTap.current.at < 1500
+      ) {
+        return;
+      }
+      lastShortcutTap.current = { key, at: tappedAt };
+
+      if (params.purecashQuick === 'new') {
+        openSheet();
+        return;
+      }
+      if (params.purecashQuick === 'item') {
+        const item = buildQuickItems()[Number(params.index ?? -1)];
+        if (!item || !isOneShot(item)) return;
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        const { id, message } = recordQuickItem(item);
+        loadData();
+        showToast(message, id);
+      }
+    },
+    [openSheet, loadData, showToast],
+  );
+  useQuickActionCallback(handleQuickAction);
 
   // 搜索：直接查库，覆盖所有月份（列表本身只展示当月）。
   // 停顿 200ms 再查，避免每敲一个字都触发一次同步查询；是否使用结果由渲染时的关键词决定。
@@ -215,14 +315,19 @@ export default function HomeScreen() {
             onDelete={() => handleDelete(t)}
             onEdit={() => handleEdit(t)}
           >
-            <TouchableOpacity activeOpacity={0.7} onPress={() => handleEdit(t)}>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => handleEdit(t)}
+              onLongPress={() => handleSetQuickTemplate(t)}
+              delayLongPress={400}
+            >
               <TransactionItem transaction={t} categories={categories} />
             </TouchableOpacity>
           </SwipeableRow>
         ))}
       </View>
     ),
-    [categories, handleDelete, handleEdit, colors],
+    [categories, handleDelete, handleEdit, handleSetQuickTemplate, colors],
   );
 
   const keyExtractor = useCallback((item: DailyGroup) => item.date, []);
@@ -331,12 +436,17 @@ export default function HomeScreen() {
         key={sheetSeq}
         visible={sheetVisible}
         onClose={() => setSheetVisible(false)}
-        onSaved={(message) => {
+        onSaved={(message, undoId) => {
           loadData();
-          showToast(message);
+          showToast(message, undoId);
         }}
       />
-      <Toast message={toast} />
+      <Toast
+        message={toast?.message ?? null}
+        duration={toast?.undoId != null ? 5200 : 1800}
+        actionLabel={toast?.undoId != null ? '撤销' : undefined}
+        onAction={toast?.undoId != null ? undoLastInsert : undefined}
+      />
     </SafeAreaView>
   );
 }

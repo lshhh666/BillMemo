@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -20,9 +20,22 @@ import dayjs from 'dayjs';
 import { AmountInput } from './AmountInput';
 import { CategoryGrid } from './CategoryGrid';
 import { DatePickerModal } from './DatePickerModal';
+import { QuickAddRow } from './QuickAddRow';
 import { listCategoriesByType } from '../database/categories';
 import { countCategoryUsageSince, insertTransaction, updateTransaction } from '../database/transactions';
+import { deleteQuickTemplate, updateQuickTemplate } from '../database/quickTemplates';
+import { getSetting, setSetting, QUICK_INTRO_KEY } from '../database/settings';
 import { rankCategories } from '../utils/categoryRanking';
+import {
+  buildQuickItems,
+  isOneShot,
+  quickItemAmount,
+  quickItemCategory,
+  quickItemNote,
+  quickItemType,
+  recordQuickItem,
+  type QuickItem,
+} from '../utils/quickAdd';
 import { takeEditRequest } from '../state/editRequest';
 import { useTheme } from '../context/ThemeContext';
 import { showAlert } from '../utils/alert';
@@ -31,7 +44,8 @@ import type { Category, TransactionType } from '../types';
 interface Props {
   visible: boolean;
   onClose: () => void;
-  onSaved: (message: string) => void;
+  /** undoId 存在时，首页的 Toast 会带「撤销」按钮，点了直接删掉刚插入的记录 */
+  onSaved: (message: string, undoId?: number) => void;
 }
 
 /** 底部弹出的记账层：首页中央 "+" 新建，点记录或滑动"编辑"进入编辑模式 */
@@ -48,6 +62,14 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
   const [date, setDate] = useState(editRequest?.date ?? dayjs().format('YYYY-MM-DD'));
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(editRequest?.id ?? null);
+
+  // 一键记账：挂载（即每次打开弹窗）时重建一次推荐内容
+  const [quickItems, setQuickItems] = useState<QuickItem[]>(() => buildQuickItems());
+  const [editingTemplateId, setEditingTemplateId] = useState<number | null>(null);
+  // 首次看到自动推荐时展示一行小字说明，展示过一次就写入 settings 不再出现
+  const [needsQuickIntro] = useState(
+    () => getSetting(QUICK_INTRO_KEY) === null && quickItems.some((item) => item.source === 'auto'),
+  );
 
   // 分类按最近 30 天使用次数排前（次数相同保持原顺序），默认选中的就是最常用分类
   const categories = useMemo(() => {
@@ -69,6 +91,7 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
     setNote('');
     setDate(dayjs().format('YYYY-MM-DD'));
     setEditingId(null);
+    setEditingTemplateId(null);
   }, []);
 
   const handleTypeChange = useCallback(
@@ -105,14 +128,100 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
     [closeSheet, dragY],
   );
 
+  /** 把一键条目填进表单（长按自动推荐、金额自填模板、编辑模板共用） */
+  const prefillFromItem = useCallback((item: QuickItem) => {
+    const itemAmount = quickItemAmount(item);
+    setRecordType(quickItemType(item));
+    setSelectedCategory(quickItemCategory(item));
+    setNote(quickItemNote(item));
+    setAmount(itemAmount != null ? String(Number(itemAmount.toFixed(2))) : '0');
+    setEditingId(null);
+  }, []);
+
+  const handleQuickPress = useCallback(
+    (item: QuickItem) => {
+      if (isOneShot(item)) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        const { id, message } = recordQuickItem(item);
+        onSaved(message, id);
+        closeSheet();
+        return;
+      }
+      // 金额自填模板：预填分类和备注，金额留给用户输入
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      prefillFromItem(item);
+    },
+    [onSaved, closeSheet, prefillFromItem],
+  );
+
+  const handleQuickLongPress = useCallback(
+    (item: QuickItem) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      if (item.source === 'template') {
+        const { template } = item;
+        const amountText =
+          template.amount != null ? `¥${template.amount.toFixed(2)}` : '金额自填';
+        showAlert(
+          `一键记账 · ${template.category_name}`,
+          `${amountText}${template.note ? ` · ${template.note}` : ''}`,
+          [
+            { text: '取消', style: 'cancel' },
+            {
+              text: '删除模板',
+              style: 'destructive',
+              onPress: () => {
+                deleteQuickTemplate(template.id);
+                setQuickItems(buildQuickItems());
+                onSaved('已删除一键模板');
+              },
+            },
+            {
+              text: '编辑',
+              onPress: () => {
+                prefillFromItem(item);
+                setEditingTemplateId(template.id);
+              },
+            },
+          ],
+        );
+        return;
+      }
+      // 自动推荐：长按预填表单，改完金额或备注再手动保存
+      prefillFromItem(item);
+    },
+    [prefillFromItem, onSaved],
+  );
+
   const handleSave = useCallback(() => {
     const numAmount = parseFloat(amount);
-    if (numAmount <= 0) {
-      showAlert('提示', '请输入金额');
-      return;
-    }
     if (!currentCategory) {
       showAlert('提示', '请选择分类');
+      return;
+    }
+
+    // 编辑一键模板：金额清零保存即改为「金额自填」型模板
+    if (editingTemplateId !== null) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const now = dayjs().format('YYYY-MM-DD HH:mm:ss');
+      updateQuickTemplate(
+        editingTemplateId,
+        {
+          type: recordType,
+          amount: numAmount > 0 ? numAmount : null,
+          category_name: currentCategory,
+          note: note.trim(),
+        },
+        now,
+      );
+      setQuickItems(buildQuickItems());
+      resetForm();
+      onSaved('已更新一键模板');
+      onClose();
+      return;
+    }
+
+    if (numAmount <= 0) {
+      showAlert('提示', '请输入金额');
       return;
     }
 
@@ -136,15 +245,35 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
       }
       onSaved('已更新记录');
     } else {
-      insertTransaction(input, now);
+      const newId = insertTransaction(input, now);
       resetForm();
-      onSaved(`已记${input.type === 'expense' ? '支出' : '收入'} ¥${numAmount.toFixed(2)}`);
+      onSaved(`已记${input.type === 'expense' ? '支出' : '收入'} ¥${numAmount.toFixed(2)}`, newId);
     }
     onClose();
-  }, [amount, currentCategory, note, date, recordType, editingId, resetForm, onSaved, onClose]);
+  }, [
+    amount,
+    currentCategory,
+    note,
+    date,
+    recordType,
+    editingId,
+    editingTemplateId,
+    resetForm,
+    onSaved,
+    onClose,
+  ]);
+
+  // 编辑记录/编辑模板时不展示一键推荐，避免误触
+  const quickRowVisible = quickItems.length > 0 && editingId === null && editingTemplateId === null;
+  useEffect(() => {
+    if (visible && needsQuickIntro && quickRowVisible) {
+      setSetting(QUICK_INTRO_KEY, '1');
+    }
+  }, [visible, needsQuickIntro, quickRowVisible]);
 
   const accentColor = recordType === 'expense' ? colors.expense : colors.income;
   const isToday = date === dayjs().format('YYYY-MM-DD');
+  const isEditing = editingId !== null || editingTemplateId !== null;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={closeSheet}>
@@ -161,9 +290,9 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
               <View style={[styles.handle, { backgroundColor: colors.border }]} />
               <View style={styles.headerRow}>
                 <Text style={[styles.title, { color: colors.textPrimary }]}>
-                  {editingId !== null ? '编辑记录' : '记一笔'}
+                  {editingId !== null ? '编辑记录' : editingTemplateId !== null ? '编辑模板' : '记一笔'}
                 </Text>
-                {editingId !== null && (
+                {isEditing && (
                   <TouchableOpacity onPress={resetForm} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                     <Text style={[styles.cancelEdit, { color: colors.primary }]}>取消编辑</Text>
                   </TouchableOpacity>
@@ -176,6 +305,15 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
               contentContainerStyle={styles.bodyContent}
               keyboardShouldPersistTaps="handled"
             >
+              {quickRowVisible && (
+                <QuickAddRow
+                  items={quickItems}
+                  showIntroHint={needsQuickIntro}
+                  onPressItem={handleQuickPress}
+                  onLongPressItem={handleQuickLongPress}
+                />
+              )}
+
               <View style={[styles.typeToggle, { backgroundColor: colors.surface }]}>
                 <TouchableOpacity
                   style={[styles.typeBtn, recordType === 'expense' && { backgroundColor: colors.expense }]}
@@ -256,7 +394,9 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
               onPress={handleSave}
               activeOpacity={0.8}
             >
-              <Text style={styles.saveText}>{editingId !== null ? '保存修改' : '保存'}</Text>
+              <Text style={styles.saveText}>
+                {editingTemplateId !== null ? '保存模板' : editingId !== null ? '保存修改' : '保存'}
+              </Text>
             </TouchableOpacity>
           </SafeAreaView>
         </Animated.View>

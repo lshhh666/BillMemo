@@ -92,6 +92,50 @@ export function sumExpenseByCategoryBetween(range: DateRange): CategoryExpense[]
   );
 }
 
+export interface QuickCandidate {
+  type: TransactionType;
+  category_name: string;
+  amount: number;
+  cnt: number;
+  /** 该组合下出现最多的非空备注，一键入账时直接带上 */
+  note: string;
+}
+
+/** 自动推荐要求窗口内至少出现的次数 */
+export const QUICK_MIN_COUNT = 3;
+
+/**
+ * 一键记账的自动推荐来源：窗口内出现至少 QUICK_MIN_COUNT 次的「类型+分类+金额」组合，
+ * 按频次排前（同频次时最近记过的排前）。多取一倍条数，交给上层做模板去重后再截断。
+ */
+export function findQuickCandidates(since: string, limit: number): QuickCandidate[] {
+  const db = getDatabase();
+  const rows = db.getAllSync<Omit<QuickCandidate, 'note'>>(
+    `SELECT type, category_name, amount, COUNT(*) AS cnt
+     FROM transactions
+     WHERE date >= ?
+     GROUP BY type, category_name, amount
+     HAVING cnt >= ?
+     ORDER BY cnt DESC, MAX(date) DESC
+     LIMIT ?`,
+    since,
+    QUICK_MIN_COUNT,
+    limit * 2,
+  );
+  return rows.map((row) => ({
+    ...row,
+    note:
+      db.getFirstSync<{ note: string }>(
+        `SELECT note FROM transactions
+         WHERE type = ? AND category_name = ? AND amount = ? AND note != ''
+         GROUP BY note ORDER BY COUNT(*) DESC LIMIT 1`,
+        row.type,
+        row.category_name,
+        row.amount,
+      )?.note ?? '',
+  }));
+}
+
 export function insertTransaction(input: TransactionInput, now: string): number {
   const result = getDatabase().runSync(
     'INSERT INTO transactions (type, amount, category_name, note, date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
