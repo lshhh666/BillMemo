@@ -16,11 +16,12 @@
 ```
 app/                 expo-router 页面
   _layout.tsx        根布局：dayjs 中文、数据库预热（仅 Web）、OTA 更新提示、桌面限宽
-  (tabs)/            首页(index) / 记账(record) / 统计(statistics) / 我的(profile)
+  recurring-bills.tsx  固定账单管理页（列表 / 新建 / 编辑 / 暂停）
+  (tabs)/            首页(index) / 统计(statistics) / 我的(profile)
 src/
-  components/        金额键盘、分类格子、日期选择、饼图、滑动行、更新弹窗、一键记账推荐条
+  components/        金额键盘、分类格子、日期选择、饼图、滑动行、更新弹窗、一键记账推荐条、固定账单到期确认
   database/          index.ts（打开库）、seed.ts（建表与预设分类）、
-                     transactions / categories / budgets / settings / quickTemplates（数据访问层）、
+                     transactions / categories / budgets / settings / quickTemplates / recurringBills（数据访问层）、
                      backup.ts（备份/恢复）、backupFormat.ts（备份文件解析校验，纯函数）
   context/           主题（持久化到 settings 表）
   state/             首页 → 记账页的"编辑请求"传递
@@ -81,6 +82,15 @@ npm run e2e:web features    # 只跑编辑 / 备份 / 恢复
 
 截图和下载产物在 `scripts/e2e/reports/`（已忽略提交）。找不到浏览器时可用环境变量 `CHROME_PATH` 指定。
 
+## 固定账单
+
+每月固定日期、固定金额的账（房租、话费、会员、工资），到期后打开 App 会提醒确认，不用重复手记。
+
+- **入口**：「我的 → 固定账单」，可新建 / 编辑 / 暂停（开关）/ 删除；支出收入都支持。
+- **到期确认**：到期日之后打开 App，首页弹出确认卡片——「确认入账」（记在到期日当天，备注默认带账单名，Toast 可撤销）/「本月跳过」（下月再提醒）/「稍后」（下次进首页再问）。同月只提醒一次，不会重复入账。
+- **月末日期**：每月 29~31 日自动收敛到当月最后一天（2 月也正确处理）。
+- **设计取舍**：不做系统通知栏推送（那需要原生模块和重新打安装包），提醒完全在 App 内发生——打开 App 才提醒。
+
 ## 一键记账
 
 针对"经常记、金额固定"的开销（通勤、出勤补贴等）省去选分类、敲金额的重复操作。
@@ -95,11 +105,12 @@ npm run e2e:web features    # 只跑编辑 / 备份 / 恢复
 
 ## 数据
 
-SQLite 文件 `billmemo.db`，五张表：`transactions`（账单）、`categories`（分类）、`budgets`（月度预算，按月唯一）、
-`settings`（键值对，目前存主题、一键记账引导标记）、`quick_templates`（一键记账手动模板，amount 为 NULL 表示金额自填型）。
+SQLite 文件 `billmemo.db`，六张表：`transactions`（账单）、`categories`（分类）、`budgets`（月度预算，按月唯一）、
+`settings`（键值对，目前存主题、一键记账引导标记）、`quick_templates`（一键记账手动模板，amount 为 NULL 表示金额自填型）、
+`recurring_bills`（固定账单，last_handled 记录最近处理的月份）。
 
-- 「备份全部数据」导出 JSON（含五张表，备份格式 v2），「从备份恢复」校验后整体覆盖，在一个事务里完成；
-  v1 旧备份导入时按"没有模板"处理，完全兼容。
+- 「备份全部数据」导出 JSON（含六张表，备份格式 v3），「从备份恢复」校验后整体覆盖，在一个事务里完成；
+  v1/v2 旧备份导入时缺失的表按空处理，完全兼容。
 - 「导出账单 CSV」只用于在表格软件里查看，不是恢复格式。
 - 账单表存的是分类**名称**而不是 id。以后若做分类重命名，必须同步更新历史记录。
 
@@ -114,6 +125,7 @@ eas build -p android --profile production   # 正式包（channel: production）
 - 发新版本前改 `app.json` 和 `package.json` 里的 `version`，「我的」页显示的就是它。
 - 1.4.0 起新增原生依赖 `expo-quick-actions`（桌面图标快捷菜单），**必须重新出原生包**（EAS build 或新开发构建），
   纯 OTA 推送不会包含新的原生模块；本地开发需先 `npx expo prebuild` 或用新的开发构建。
+- 1.5.0（固定账单）无新原生模块，纯 OTA 即可发布；日常发版记得 preview 和 production 两个通道都推。
 - 「检查更新」只在 EAS 构建的独立安装包里有效；Expo Go、开发构建和 Web 会给出提示。
 
 ## 已知限制

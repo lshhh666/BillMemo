@@ -48,6 +48,20 @@ export function seedDatabase(db: SQLiteDatabase) {
       updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
 
+    CREATE TABLE IF NOT EXISTS recurring_bills (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      type TEXT NOT NULL CHECK(type IN ('expense', 'income')),
+      amount REAL NOT NULL,
+      category_name TEXT NOT NULL,
+      note TEXT DEFAULT '',
+      day_of_month INTEGER NOT NULL CHECK(day_of_month BETWEEN 1 AND 31),
+      enabled INTEGER NOT NULL DEFAULT 1,
+      last_handled TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date);
   `);
 

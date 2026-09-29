@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
 import { getDatabase } from './index';
 import type { BackupFile } from './backupFormat';
-import type { Transaction, Category, Budget, QuickTemplate } from '../types';
+import type { Transaction, Category, Budget, QuickTemplate, RecurringBill } from '../types';
 
 export { parseBackup } from './backupFormat';
 export type { BackupFile } from './backupFormat';
@@ -10,13 +10,14 @@ export function createBackup(): BackupFile {
   const db = getDatabase();
   return {
     app: 'PureCash',
-    version: 2,
+    version: 3,
     exportedAt: dayjs().format('YYYY-MM-DD HH:mm:ss'),
     categories: db.getAllSync<Category>('SELECT * FROM categories ORDER BY id'),
     transactions: db.getAllSync<Transaction>('SELECT * FROM transactions ORDER BY id'),
     budgets: db.getAllSync<Budget>('SELECT * FROM budgets ORDER BY id'),
     settings: db.getAllSync<{ key: string; value: string }>('SELECT key, value FROM settings'),
     quickTemplates: db.getAllSync<QuickTemplate>('SELECT * FROM quick_templates ORDER BY id'),
+    recurringBills: db.getAllSync<RecurringBill>('SELECT * FROM recurring_bills ORDER BY id'),
   };
 }
 
@@ -31,6 +32,7 @@ export function restoreBackup(backup: BackupFile): number {
     db.runSync('DELETE FROM categories');
     db.runSync('DELETE FROM settings');
     db.runSync('DELETE FROM quick_templates');
+    db.runSync('DELETE FROM recurring_bills');
 
     for (const c of backup.categories) {
       db.runSync(
@@ -81,6 +83,22 @@ export function restoreBackup(backup: BackupFile): number {
         q.sort_order ?? 0,
         q.created_at ?? now,
         q.updated_at ?? now,
+      );
+    }
+    for (const b of backup.recurringBills) {
+      db.runSync(
+        'INSERT INTO recurring_bills (id, title, type, amount, category_name, note, day_of_month, enabled, last_handled, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        b.id,
+        b.title ?? '',
+        b.type,
+        b.amount,
+        b.category_name,
+        b.note ?? '',
+        b.day_of_month ?? 1,
+        b.enabled ?? 1,
+        b.last_handled ?? null,
+        b.created_at ?? now,
+        b.updated_at ?? now,
       );
     }
   });

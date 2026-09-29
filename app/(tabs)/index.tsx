@@ -19,14 +19,21 @@ import { SummaryCard } from '../../src/components/SummaryCard';
 import { TransactionItem } from '../../src/components/TransactionItem';
 import { SwipeableRow } from '../../src/components/SwipeableRow';
 import { AddRecordSheet } from '../../src/components/AddRecordSheet';
+import { DueBillsSheet } from '../../src/components/DueBillsSheet';
 import { Toast } from '../../src/components/Toast';
 import { listCategories } from '../../src/database/categories';
 import { getBudget } from '../../src/database/budgets';
 import {
   deleteTransaction,
+  insertTransaction,
   listTransactionsBetween,
   searchTransactions,
 } from '../../src/database/transactions';
+import {
+  billDueDateOfMonth,
+  getDueBills,
+  markRecurringBillHandled,
+} from '../../src/database/recurringBills';
 import {
   findFixedTemplate,
   insertQuickTemplate,
@@ -44,7 +51,7 @@ import { cardShadow } from '../../src/constants/shadows';
 import { showAlert } from '../../src/utils/alert';
 import { monthRange } from '../../src/utils/dateRange';
 import { groupByDate, type DailyGroup } from '../../src/utils/grouping';
-import type { Transaction, Category, MonthlySummary, Budget } from '../../src/types';
+import type { Transaction, Category, MonthlySummary, Budget, RecurringBill } from '../../src/types';
 
 export default function HomeScreen() {
   const { colors, isDark } = useTheme();
@@ -64,6 +71,10 @@ export default function HomeScreen() {
   const [toast, setToast] = useState<{ message: string; undoId?: number } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoIdRef = useRef<number | null>(null);
+
+  // 固定账单到期确认：进入首页时查一次，处理完或「稍后」后不再打扰
+  const [dueBills, setDueBills] = useState<RecurringBill[]>([]);
+  const [dueDismissed, setDueDismissed] = useState(false);
 
   // 悬浮按钮在滚动期间隐藏，避免盖住正在看的金额；停止滚动约半秒后浮现
   const [fabOpacity] = useState(() => new Animated.Value(1));
@@ -122,6 +133,9 @@ export default function HomeScreen() {
     setGroups(groupByDate(transactions));
     setSummary({ totalExpense, totalIncome, balance: totalIncome - totalExpense });
 
+    // 固定账单：查出到期待确认的（已启用、本月未处理、到期日已过）
+    setDueBills(getDueBills(dayjs().format('YYYY-MM-DD')));
+
     // 数据变了，桌面图标的快捷记账菜单也跟着刷新
     syncAppShortcuts(buildQuickItems());
   }, []);
@@ -129,6 +143,8 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       loadData();
+      // 每次回到首页重置「稍后」，让没处理的到期账单重新出现
+      setDueDismissed(false);
     }, [loadData]),
   );
 
@@ -205,6 +221,40 @@ export default function HomeScreen() {
       ]);
     },
     [showToast],
+  );
+
+  /** 固定账单到期确认：记在到期日当天，备注默认带账单名，可撤销 */
+  const handleConfirmDueBill = useCallback(
+    (bill: RecurringBill) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const now = dayjs().format('YYYY-MM-DD HH:mm:ss');
+      const month = dayjs().format('YYYY-MM');
+      const id = insertTransaction(
+        {
+          type: bill.type,
+          amount: bill.amount,
+          category_name: bill.category_name,
+          note: bill.note.trim() || bill.title,
+          date: billDueDateOfMonth(bill.day_of_month, month),
+        },
+        now,
+      );
+      markRecurringBillHandled(bill.id, month, now);
+      loadData();
+      const label = bill.type === 'expense' ? '支出' : '收入';
+      showToast(`已记${label} ¥${bill.amount.toFixed(2)} · ${bill.title}`, id);
+    },
+    [loadData, showToast],
+  );
+
+  const handleSkipDueBill = useCallback(
+    (bill: RecurringBill) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      markRecurringBillHandled(bill.id, dayjs().format('YYYY-MM'), dayjs().format('YYYY-MM-DD HH:mm:ss'));
+      loadData();
+      showToast(`已跳过本月「${bill.title}」，下月再提醒`);
+    },
+    [loadData, showToast],
   );
 
   // 桌面图标快捷方式：点快捷项直接入账（和弹窗里的一键同一个通路），「记一笔」则打开弹窗。
@@ -440,6 +490,12 @@ export default function HomeScreen() {
           loadData();
           showToast(message, undoId);
         }}
+      />
+      <DueBillsSheet
+        bills={dueDismissed ? [] : dueBills}
+        onConfirm={handleConfirmDueBill}
+        onSkip={handleSkipDueBill}
+        onLater={() => setDueDismissed(true)}
       />
       <Toast
         message={toast?.message ?? null}

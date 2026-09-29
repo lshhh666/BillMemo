@@ -20,11 +20,13 @@ const validBackup = {
 };
 
 describe('parseBackup', () => {
-  test('合法备份：缺省的 budgets / settings 补为空数组', () => {
+  test('合法备份：缺省的 budgets / settings / quickTemplates / recurringBills 补为空数组', () => {
     const backup = parseBackup(JSON.stringify(validBackup));
     expect(backup.transactions).toHaveLength(1);
     expect(backup.budgets).toEqual([]);
     expect(backup.settings).toEqual([]);
+    expect(backup.quickTemplates).toEqual([]);
+    expect(backup.recurringBills).toEqual([]);
   });
 
   test('保留已有的 budgets / settings', () => {
@@ -33,6 +35,30 @@ describe('parseBackup', () => {
     );
     expect(backup.budgets).toHaveLength(1);
     expect(backup.settings[0].value).toBe('dark');
+  });
+
+  test('保留已有的固定账单，字段非法时收敛', () => {
+    const backup = parseBackup(
+      JSON.stringify({
+        ...validBackup,
+        recurringBills: [
+          {
+            id: 1,
+            title: '房租',
+            type: 'expense',
+            amount: 2000,
+            category_name: '居住',
+            day_of_month: 31,
+            enabled: 1,
+            last_handled: '2026-09',
+          },
+          { id: 2, title: '坏数据', type: 'transfer', amount: 1, category_name: '其他' },
+        ],
+      }),
+    );
+    expect(backup.recurringBills).toHaveLength(1);
+    expect(backup.recurringBills[0].day_of_month).toBe(31);
+    expect(backup.recurringBills[0].last_handled).toBe('2026-09');
   });
 
   test('不是 JSON', () => {

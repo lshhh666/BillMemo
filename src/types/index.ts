@@ -41,6 +41,23 @@ export interface QuickTemplate {
   updated_at: string;
 }
 
+/** 固定账单：每月固定日期到期，打开 App 时提醒确认入账 */
+export interface RecurringBill {
+  id: number;
+  title: string;
+  type: TransactionType;
+  amount: number;
+  category_name: string;
+  note: string;
+  /** 1~31；29~31 超出当月天数时按当月最后一天处理 */
+  day_of_month: number;
+  enabled: number;
+  /** 最近已处理（确认或跳过）的月份 'YYYY-MM'，防止同月重复提醒 */
+  last_handled: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface MonthlySummary {
   totalExpense: number;
   totalIncome: number;

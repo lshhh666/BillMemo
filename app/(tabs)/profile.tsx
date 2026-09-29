@@ -14,7 +14,7 @@ import { File as FSFile } from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import dayjs from 'dayjs';
 import * as Haptics from 'expo-haptics';
@@ -243,6 +243,23 @@ export default function ProfileScreen() {
             <View style={[styles.themeToggle, { backgroundColor: isDark ? colors.primary : colors.border }]}>
               <View style={[styles.themeDot, { transform: [{ translateX: isDark ? 18 : 0 }] }]} />
             </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* 固定账单 */}
+        <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => router.push('/recurring-bills')}
+            activeOpacity={0.6}
+            accessibilityRole="button"
+            accessibilityLabel="固定账单"
+          >
+            <View style={styles.menuLeft}>
+              <Ionicons name="calendar-outline" size={20} color={colors.textSecondary} />
+              <Text style={[styles.menuText, { color: colors.textPrimary }]}>固定账单</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textPlaceholder} />
           </TouchableOpacity>
         </View>
 
