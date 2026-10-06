@@ -28,6 +28,9 @@ import { getSetting, setSetting, QUICK_INTRO_KEY } from '../database/settings';
 import { rankCategories } from '../utils/categoryRanking';
 import {
   buildQuickItems,
+  clearHiddenQuickItems,
+  hideQuickItem,
+  hiddenQuickCount,
   isOneShot,
   quickItemAmount,
   quickItemCategory,
@@ -65,6 +68,7 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
 
   // 一键记账：挂载（即每次打开弹窗）时重建一次推荐内容
   const [quickItems, setQuickItems] = useState<QuickItem[]>(() => buildQuickItems());
+  const [hiddenCount, setHiddenCount] = useState(() => hiddenQuickCount());
   const [editingTemplateId, setEditingTemplateId] = useState<number | null>(null);
   // 首次看到自动推荐时展示一行小字说明，展示过一次就写入 settings 不再出现
   const [needsQuickIntro] = useState(
@@ -188,11 +192,52 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
         );
         return;
       }
-      // 自动推荐：长按预填表单，改完金额或备注再手动保存
-      prefillFromItem(item);
+      // 自动推荐：长按可预填表单修改，也可「不再推荐」直接移除
+      showAlert(
+        `一键推荐 · ${quickItemCategory(item)}`,
+        `¥${(quickItemAmount(item) ?? 0).toFixed(2)}${quickItemNote(item) ? ` · ${quickItemNote(item)}` : ''}`,
+        [
+          { text: '取消', style: 'cancel' },
+          {
+            text: '不再推荐',
+            style: 'destructive',
+            onPress: () => {
+              hideQuickItem(quickItemType(item), quickItemCategory(item), quickItemAmount(item) ?? 0);
+              setQuickItems(buildQuickItems());
+              setHiddenCount(hiddenQuickCount());
+              onSaved('已从推荐中移除，长按「一键记账」标题可恢复');
+            },
+          },
+          {
+            text: '预填修改',
+            onPress: () => {
+              prefillFromItem(item);
+            },
+          },
+        ],
+      );
+      return;
     },
     [prefillFromItem, onSaved],
   );
+
+  /** 恢复全部被「不再推荐」的自动推荐 */
+  const handleRestoreHidden = useCallback(() => {
+    if (hiddenCount === 0) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    showAlert('恢复推荐', `有 ${hiddenCount} 个被移除的自动推荐，是否全部恢复？`, [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '全部恢复',
+        onPress: () => {
+          clearHiddenQuickItems();
+          setQuickItems(buildQuickItems());
+          setHiddenCount(0);
+          onSaved('已恢复全部推荐');
+        },
+      },
+    ]);
+  }, [hiddenCount, onSaved]);
 
   const handleSave = useCallback(() => {
     const numAmount = parseFloat(amount);
@@ -311,8 +356,10 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
                 <QuickAddRow
                   items={quickItems}
                   showIntroHint={needsQuickIntro}
+                  hiddenCount={hiddenCount}
                   onPressItem={handleQuickPress}
                   onLongPressItem={handleQuickLongPress}
+                  onRestoreHidden={handleRestoreHidden}
                 />
               )}
 

@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import { findQuickCandidates, insertTransaction } from '../database/transactions';
 import { listQuickTemplates } from '../database/quickTemplates';
+import { getSetting, setSetting, QUICK_HIDDEN_KEY } from '../database/settings';
 import type { QuickTemplate, TransactionType } from '../types';
 
 /** 一键记账条目：手动模板在前，自动推荐在后 */
@@ -21,6 +22,34 @@ export const QUICK_AUTO_LIMIT = 6;
 
 function quickKey(type: TransactionType, category: string, amount: number | null): string {
   return `${type}|${category}|${amount ?? ''}`;
+}
+
+function getHiddenQuickKeys(): Set<string> {
+  try {
+    const raw = getSetting(QUICK_HIDDEN_KEY);
+    if (!raw) return new Set();
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? new Set(list.filter((k) => typeof k === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+/** 被「不再推荐」的自动推荐条数；大于 0 时推荐条标题长按可恢复 */
+export function hiddenQuickCount(): number {
+  return getHiddenQuickKeys().size;
+}
+
+/** 把某个自动推荐组合标记为不再推荐 */
+export function hideQuickItem(type: TransactionType, category: string, amount: number): void {
+  const keys = getHiddenQuickKeys();
+  keys.add(quickKey(type, category, amount));
+  setSetting(QUICK_HIDDEN_KEY, JSON.stringify([...keys]));
+}
+
+/** 恢复全部被「不再推荐」的自动推荐 */
+export function clearHiddenQuickItems(): void {
+  setSetting(QUICK_HIDDEN_KEY, JSON.stringify([]));
 }
 
 export function quickItemType(item: QuickItem): TransactionType {
@@ -57,11 +86,13 @@ export function buildQuickItems(): QuickItem[] {
       .filter((t) => t.amount != null)
       .map((t) => quickKey(t.type, t.category_name, t.amount)),
   );
+  const hidden = getHiddenQuickKeys();
 
   const items: QuickItem[] = templates.map((template) => ({ source: 'template', template }));
   for (const c of candidates) {
     if (items.length >= templates.length + QUICK_AUTO_LIMIT) break;
-    if (covered.has(quickKey(c.type, c.category_name, c.amount))) continue;
+    const key = quickKey(c.type, c.category_name, c.amount);
+    if (covered.has(key) || hidden.has(key)) continue;
     items.push({
       source: 'auto',
       type: c.type,

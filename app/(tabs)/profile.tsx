@@ -166,6 +166,7 @@ export default function ProfileScreen() {
   // 更新弹窗状态
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [updateVersion, setUpdateVersion] = useState('');
+  const [updateMessage, setUpdateMessage] = useState('');
   const [downloading, setDownloading] = useState(false);
 
   const handleCheckUpdate = useCallback(async () => {
@@ -184,7 +185,14 @@ export default function ProfileScreen() {
     try {
       const check = await Updates.checkForUpdateAsync();
       if (check.isAvailable) {
-        setUpdateVersion(appVersion);
+        // 待下载更新的说明在它的 manifest 里：版本号取 expoClient.version，
+        // 更新说明取发布时 eas update -m 传入的 message（按行拆成清单展示）
+        const manifest: any = check.manifest;
+        const nextVersion = manifest?.extra?.expoClient?.version;
+        setUpdateVersion(typeof nextVersion === 'string' ? nextVersion : appVersion);
+        const message: unknown =
+          manifest?.extra?.message ?? manifest?.extra?.unifiedMap?.message;
+        setUpdateMessage(typeof message === 'string' && message.trim() ? message : '');
         setShowUpdateModal(true);
       } else {
         showAlert('提示', '当前已是最新版本');
@@ -408,6 +416,7 @@ export default function ProfileScreen() {
       <UpdateModal
         visible={showUpdateModal}
         version={updateVersion}
+        updateMessage={updateMessage}
         downloading={downloading}
         onClose={() => setShowUpdateModal(false)}
         onDownload={handleDownloadUpdate}

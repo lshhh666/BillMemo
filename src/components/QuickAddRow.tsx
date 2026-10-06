@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
-import { View, Text, Image, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { useTheme } from '../context/ThemeContext';
+import { View, Text, Image, Pressable, ScrollView, StyleSheet } from 'react-native';import { useTheme } from '../context/ThemeContext';
 import { categoryIconSource } from '../constants/categoryIcons';
 import { listCategories } from '../database/categories';
 import {
@@ -14,12 +13,22 @@ interface Props {
   items: QuickItem[];
   /** 第一次出现自动推荐时展示一行小字说明，见过的用户不再显示 */
   showIntroHint: boolean;
+  /** 被「不再推荐」的自动推荐条数；大于 0 时长按标题可恢复 */
+  hiddenCount: number;
   onPressItem: (item: QuickItem) => void;
   onLongPressItem: (item: QuickItem) => void;
+  onRestoreHidden: () => void;
 }
 
 /** 记一笔弹窗顶部的「一键记账」推荐条：点击直接入账，长按进入表单修改 */
-export function QuickAddRow({ items, showIntroHint, onPressItem, onLongPressItem }: Props) {
+export function QuickAddRow({
+  items,
+  showIntroHint,
+  hiddenCount,
+  onPressItem,
+  onLongPressItem,
+  onRestoreHidden,
+}: Props) {
   const { colors } = useTheme();
   // 分类名 → 线条图标键（自定义分类用 icon_key，预设分类用名字），emoji 兜底
   const iconByName = useMemo(() => {
@@ -33,12 +42,24 @@ export function QuickAddRow({ items, showIntroHint, onPressItem, onLongPressItem
   return (
     <View style={styles.container}>
       <View style={styles.headRow}>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>⚡ 一键记账</Text>
-        <Text style={[styles.hint, { color: colors.textHint }]}>点击入账 · 长按调整</Text>
+        <Pressable
+          onLongPress={hiddenCount > 0 ? onRestoreHidden : undefined}
+          delayLongPress={400}
+          accessibilityRole={hiddenCount > 0 ? 'button' : undefined}
+          accessibilityLabel={hiddenCount > 0 ? '恢复被移除的推荐' : undefined}
+        >
+          <Text style={[styles.title, { color: colors.textPrimary }]}>⚡ 一键记账</Text>
+        </Pressable>
+        <Text style={[styles.hint, { color: colors.textHint }]}>点击入账 · 长按调整或移除</Text>
       </View>
       {showIntroHint && (
         <Text style={[styles.intro, { color: colors.textHint }]}>
           固定开销自动出现在这里，根据你的记账习惯推荐
+        </Text>
+      )}
+      {hiddenCount > 0 && (
+        <Text style={[styles.restoreHint, { color: colors.textPlaceholder }]}>
+          已移除 {hiddenCount} 个推荐，长按标题可恢复
         </Text>
       )}
       <ScrollView
@@ -120,6 +141,10 @@ const styles = StyleSheet.create({
   intro: {
     fontSize: 11,
     marginBottom: 8,
+  },
+  restoreHint: {
+    fontSize: 10.5,
+    marginBottom: 6,
   },
   scroll: {
     gap: 8,
