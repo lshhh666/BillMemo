@@ -6,6 +6,10 @@ export interface DailyGroup {
   dayLabel: string;
   /** 当日净支出：支出为正、收入为负 */
   dayTotal: number;
+  /** 当日支出合计 */
+  dayExpense: number;
+  /** 当日收入合计 */
+  dayIncome: number;
   transactions: Transaction[];
 }
 
@@ -18,11 +22,21 @@ export function groupByDate(transactions: Transaction[]): DailyGroup[] {
   });
 
   return Object.entries(grouped)
-    .map(([date, items]) => ({
-      date,
-      dayLabel: dayjs(date).format('M月D日 dddd'),
-      dayTotal: items.reduce((sum, t) => sum + (t.type === 'expense' ? t.amount : -t.amount), 0),
-      transactions: items,
-    }))
+    .map(([date, items]) => {
+      let dayExpense = 0;
+      let dayIncome = 0;
+      items.forEach((t) => {
+        if (t.type === 'expense') dayExpense += t.amount;
+        else dayIncome += t.amount;
+      });
+      return {
+        date,
+        dayLabel: dayjs(date).format('M月D日 dddd'),
+        dayTotal: dayExpense - dayIncome,
+        dayExpense,
+        dayIncome,
+        transactions: items,
+      };
+    })
     .sort((a, b) => b.date.localeCompare(a.date));
 }

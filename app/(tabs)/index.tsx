@@ -354,8 +354,16 @@ export default function HomeScreen() {
         <View style={[styles.dateHeader, { backgroundColor: colors.background }]}>
           <Text style={[styles.dateText, { color: colors.textHint }]}>{item.dayLabel}</Text>
           <View style={[styles.dayPill, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.dayPillText, { color: colors.textHint }]}>
-              {item.dayTotal >= 0 ? '结余' : '支出'} ¥{Math.abs(item.dayTotal).toFixed(2)}
+            <Text style={styles.dayPillText}>
+              {item.dayExpense > 0 && (
+                <Text style={{ color: colors.expense }}>支出 ¥{item.dayExpense.toFixed(2)}</Text>
+              )}
+              {item.dayExpense > 0 && item.dayIncome > 0 && (
+                <Text style={{ color: colors.textHint }}> · </Text>
+              )}
+              {item.dayIncome > 0 && (
+                <Text style={{ color: colors.income }}>收入 ¥{item.dayIncome.toFixed(2)}</Text>
+              )}
             </Text>
           </View>
         </View>

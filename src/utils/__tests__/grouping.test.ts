@@ -30,12 +30,21 @@ describe('groupByDate', () => {
     expect(groups[1].transactions.map((t) => t.id)).toEqual([1, 3]);
   });
 
-  test('日合计：支出为正、收入为负', () => {
+  test('日合计：支出与收入分开统计，净额为支出减收入', () => {
     const [group] = groupByDate([
       tx({ id: 1, date: '2026-09-10', amount: 30, type: 'expense' }),
       tx({ id: 2, date: '2026-09-10', amount: 100, type: 'income' }),
+      tx({ id: 3, date: '2026-09-10', amount: 20, type: 'expense' }),
     ]);
-    expect(group.dayTotal).toBe(-70);
+    expect(group.dayExpense).toBe(50);
+    expect(group.dayIncome).toBe(100);
+    expect(group.dayTotal).toBe(-50);
+  });
+
+  test('只有收入时支出合计为 0', () => {
+    const [group] = groupByDate([tx({ id: 1, date: '2026-09-10', amount: 88, type: 'income' })]);
+    expect(group.dayExpense).toBe(0);
+    expect(group.dayIncome).toBe(88);
   });
 
   test('日期标签使用中文星期', () => {
