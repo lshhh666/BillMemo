@@ -82,6 +82,15 @@ npm run e2e:web features    # 只跑编辑 / 备份 / 恢复
 
 截图和下载产物在 `scripts/e2e/reports/`（已忽略提交）。找不到浏览器时可用环境变量 `CHROME_PATH` 指定。
 
+## 自定义分类
+
+预设分类不够用时，在记账的分类格子里点最后一个「＋ 新增」，自己输入分类名（最多 8 个字），
+并从现有的 10 个线条图标里挑一个（比如建「咖啡」用餐饮图标）。支出和收入各自维护。
+
+- 新建后自动选中，直接继续记账；也出现在固定账单表单里。
+- **长按自定义分类可删除**；预设分类不可删。删除不影响已记的账单（名称金额都保留，图标回退）。
+- 自定义分类与预设一样参与「常用分类排前」和一键记账的自动推荐。
+
 ## 固定账单
 
 每月固定日期、固定金额的账（房租、话费、会员、工资），到期后打开 App 会提醒确认，不用重复手记。
@@ -105,7 +114,7 @@ npm run e2e:web features    # 只跑编辑 / 备份 / 恢复
 
 ## 数据
 
-SQLite 文件 `billmemo.db`，六张表：`transactions`（账单）、`categories`（分类）、`budgets`（月度预算，按月唯一）、
+SQLite 文件 `billmemo.db`，六张表：`transactions`（账单）、`categories`（分类；1.6.0 起支持自定义，icon_key 存线条图标键）、`budgets`（月度预算，按月唯一）、
 `settings`（键值对，目前存主题、一键记账引导标记）、`quick_templates`（一键记账手动模板，amount 为 NULL 表示金额自填型）、
 `recurring_bills`（固定账单，last_handled 记录最近处理的月份）。
 
@@ -130,7 +139,6 @@ eas build -p android --profile production   # 正式包（channel: production）
 
 ## 已知限制
 
-- 分类不可自定义（预设 7 个支出、4 个收入）。
 - 使用的 `Swipeable` 已被 react-native-gesture-handler 标记废弃，升级该库前需换成 `ReanimatedSwipeable`。
 - 桌面图标快捷菜单：Android 上快捷项不显示小图标（需配置 adaptive icon 资源）；
   iOS 18+ 部分系统上点击快捷项无响应是 expo-quick-actions 的上游未修复问题（应用内一键记账不受影响）。

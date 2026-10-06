@@ -21,10 +21,10 @@ interface Props {
 /** 记一笔弹窗顶部的「一键记账」推荐条：点击直接入账，长按进入表单修改 */
 export function QuickAddRow({ items, showIntroHint, onPressItem, onLongPressItem }: Props) {
   const { colors } = useTheme();
-  // 分类 emoji 兜底（没有线条图标的分类显示 emoji）
-  const emojiByName = useMemo(() => {
+  // 分类名 → 线条图标键（自定义分类用 icon_key，预设分类用名字），emoji 兜底
+  const iconByName = useMemo(() => {
     const map: Record<string, string> = {};
-    listCategories().forEach((c) => (map[c.name] = c.icon));
+    listCategories().forEach((c) => (map[c.name] = c.icon_key ?? c.name));
     return map;
   }, []);
 
@@ -50,7 +50,7 @@ export function QuickAddRow({ items, showIntroHint, onPressItem, onLongPressItem
           const type = quickItemType(item);
           const amount = quickItemAmount(item);
           const category = quickItemCategory(item);
-          const iconSource = categoryIconSource(category);
+          const iconSource = categoryIconSource(iconByName[category] ?? category);
           const accent = type === 'expense' ? colors.expense : colors.income;
           return (
             <Pressable
@@ -74,7 +74,7 @@ export function QuickAddRow({ items, showIntroHint, onPressItem, onLongPressItem
                 {iconSource ? (
                   <Image source={iconSource} style={[styles.icon, { tintColor: colors.primary }]} />
                 ) : (
-                  <Text style={styles.emoji}>{emojiByName[category] ?? '📌'}</Text>
+                  <Text style={styles.emoji}>📌</Text>
                 )}
               </View>
               <Text style={[styles.name, { color: colors.textSecondary }]} numberOfLines={1}>

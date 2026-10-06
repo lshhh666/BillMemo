@@ -20,7 +20,7 @@ import * as Haptics from 'expo-haptics';
 import dayjs from 'dayjs';
 import { AmountInput } from '../src/components/AmountInput';
 import { CategoryGrid } from '../src/components/CategoryGrid';
-import { listCategoriesByType } from '../src/database/categories';
+import { listCategories, listCategoriesByType } from '../src/database/categories';
 import {
   deleteRecurringBill,
   insertRecurringBill,
@@ -48,7 +48,18 @@ export default function RecurringBillsScreen() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [dayOfMonth, setDayOfMonth] = useState(1);
 
-  const categories = useMemo(() => listCategoriesByType(recordType), [recordType]);
+  const [categoriesSeq, setCategoriesSeq] = useState(0);
+  const categories = useMemo(
+    () => listCategoriesByType(recordType),
+    [recordType, categoriesSeq],
+  );
+  // 账单列表行的图标：自定义分类用 icon_key 映射线条图标
+  const iconByName = useMemo(() => {
+    const map: Record<string, string> = {};
+    listCategories().forEach((c) => (map[c.name] = c.icon_key ?? c.name));
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoriesSeq]);
   const currentCategory = categories.some((c) => c.name === selectedCategory)
     ? selectedCategory
     : categories.length > 0
@@ -173,7 +184,7 @@ export default function RecurringBillsScreen() {
         ) : (
           bills.map((bill) => {
             const isExpense = bill.type === 'expense';
-            const iconSource = categoryIconSource(bill.category_name);
+            const iconSource = categoryIconSource(iconByName[bill.category_name] ?? bill.category_name);
             const paused = bill.enabled !== 1;
             return (
               <TouchableOpacity
@@ -283,6 +294,8 @@ export default function RecurringBillsScreen() {
                     setSelectedCategory(cat.name);
                   }}
                   type={recordType}
+                  onCategoriesChanged={() => setCategoriesSeq((seq) => seq + 1)}
+                  onCategoryCreated={(name) => setSelectedCategory(name)}
                 />
 
                 <Text style={[styles.fieldLabel, { color: colors.textHint }]}>每月几号提醒</Text>

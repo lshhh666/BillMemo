@@ -10,7 +10,8 @@ export function seedDatabase(db: SQLiteDatabase) {
       icon TEXT NOT NULL,
       is_preset INTEGER NOT NULL DEFAULT 1,
       sort_order INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+      created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+      icon_key TEXT
     );
 
     CREATE TABLE IF NOT EXISTS transactions (
@@ -64,6 +65,12 @@ export function seedDatabase(db: SQLiteDatabase) {
 
     CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date);
   `);
+
+  // 旧版本升级：给已存在的 categories 表补 icon_key 列（自定义分类用），建新库时上面的建表语句已包含
+  const columns = db.getAllSync<{ name: string }>('PRAGMA table_info(categories)');
+  if (!columns.some((col) => col.name === 'icon_key')) {
+    db.execSync('ALTER TABLE categories ADD COLUMN icon_key TEXT');
+  }
 
   const existing = db.getFirstSync<{ cnt: number }>(
     'SELECT COUNT(*) as cnt FROM categories WHERE is_preset = 1',

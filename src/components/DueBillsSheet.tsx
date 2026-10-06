@@ -30,6 +30,7 @@ interface Props {
 export function DueBillsSheet({ bills, onConfirm, onSkip, onLater }: Props) {
   const { colors } = useTheme();
   const month = dayjs().format('YYYY-MM');
+  const allCategories = listCategories();
 
   return (
     <Modal visible={bills.length > 0} transparent animationType="slide" onRequestClose={onLater}>
@@ -56,8 +57,9 @@ export function DueBillsSheet({ bills, onConfirm, onSkip, onLater }: Props) {
               const dueDate = billDueDateOfMonth(bill.day_of_month, month);
               const isExpense = bill.type === 'expense';
               const accent = isExpense ? colors.expense : colors.income;
-              const iconSource = categoryIconSource(bill.category_name);
-              const emoji = listCategories().find((c) => c.name === bill.category_name)?.icon ?? '📅';
+              const cat = allCategories.find((c) => c.name === bill.category_name);
+              const iconSource = categoryIconSource(cat?.icon_key ?? bill.category_name);
+              const emoji = cat?.icon ?? '📅';
               return (
                 <View
                   key={bill.id}

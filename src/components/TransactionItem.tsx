@@ -16,7 +16,8 @@ export const TransactionItem = memo(function TransactionItem({
   const { colors } = useTheme();
   const cat = categories.find((c) => c.name === transaction.category_name);
   const isExpense = transaction.type === 'expense';
-  const iconSource = categoryIconSource(transaction.category_name);
+  // 自定义分类存的是 icon_key（预设分类名），按它映射线条图标；分类已被删除时回退 emoji
+  const iconSource = categoryIconSource(cat?.icon_key ?? transaction.category_name);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>

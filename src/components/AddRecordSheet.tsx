@@ -71,7 +71,9 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
     () => getSetting(QUICK_INTRO_KEY) === null && quickItems.some((item) => item.source === 'auto'),
   );
 
-  // 分类按最近 30 天使用次数排前（次数相同保持原顺序），默认选中的就是最常用分类
+  // 分类按最近 30 天使用次数排前（次数相同保持原顺序），默认选中的就是最常用分类；
+  // categoriesSeq 在新增/删除自定义分类后自增，触发重新读库
+  const [categoriesSeq, setCategoriesSeq] = useState(0);
   const categories = useMemo(() => {
     const all = listCategoriesByType(recordType);
     const usage = countCategoryUsageSince(
@@ -79,7 +81,7 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
       dayjs().subtract(29, 'day').format('YYYY-MM-DD'),
     );
     return rankCategories(all, usage);
-  }, [recordType]);
+  }, [recordType, categoriesSeq]);
   const currentCategory = categories.some((c) => c.name === selectedCategory)
     ? selectedCategory
     : categories.length > 0
@@ -359,6 +361,8 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
                   setSelectedCategory(cat.name);
                 }}
                 type={recordType}
+                onCategoriesChanged={() => setCategoriesSeq((seq) => seq + 1)}
+                onCategoryCreated={(name) => setSelectedCategory(name)}
               />
 
               <View style={[styles.detailRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>

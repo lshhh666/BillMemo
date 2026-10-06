@@ -19,6 +19,8 @@ export interface Category {
   is_preset: number;
   sort_order: number;
   created_at?: string;
+  /** 自定义分类选用的线条图标（取值为预设分类名，如 '餐饮'）；预设分类为 null，按名字映射 */
+  icon_key?: string | null;
 }
 
 export interface Budget {

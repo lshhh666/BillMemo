@@ -36,7 +36,7 @@ export function restoreBackup(backup: BackupFile): number {
 
     for (const c of backup.categories) {
       db.runSync(
-        'INSERT INTO categories (id, name, type, icon, is_preset, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO categories (id, name, type, icon, is_preset, sort_order, created_at, icon_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         c.id,
         c.name,
         c.type,
@@ -44,6 +44,7 @@ export function restoreBackup(backup: BackupFile): number {
         c.is_preset ?? 1,
         c.sort_order ?? 0,
         c.created_at ?? now,
+        (c as { icon_key?: string | null }).icon_key ?? null,
       );
     }
     for (const t of backup.transactions) {
