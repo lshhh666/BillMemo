@@ -65,6 +65,8 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
   const [date, setDate] = useState(editRequest?.date ?? dayjs().format('YYYY-MM-DD'));
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(editRequest?.id ?? null);
+  // 待报销标记（仅支出可用）：报销到账后在统计页一键冲销
+  const [reimbursable, setReimbursable] = useState(editRequest?.reimbursable === 1);
 
   // 一键记账：挂载（即每次打开弹窗）时重建一次推荐内容
   const [quickItems, setQuickItems] = useState<QuickItem[]>(() => buildQuickItems());
@@ -98,6 +100,7 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
     setDate(dayjs().format('YYYY-MM-DD'));
     setEditingId(null);
     setEditingTemplateId(null);
+    setReimbursable(false);
   }, []);
 
   const handleTypeChange = useCallback(
@@ -142,6 +145,7 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
     setNote(quickItemNote(item));
     setAmount(itemAmount != null ? String(Number(itemAmount.toFixed(2))) : '0');
     setEditingId(null);
+    setReimbursable(false);
   }, []);
 
   const handleQuickPress = useCallback(
@@ -281,6 +285,15 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
       category_name: currentCategory,
       note: note.trim(),
       date,
+      // 支出才可能有报销标记；编辑一条已报销的记录且未重新打开开关时，保留已报销状态
+      reimbursable:
+        recordType !== 'expense'
+          ? 0
+          : reimbursable
+            ? 1
+            : editingId !== null && editRequest?.reimbursable === 2
+              ? 2
+              : 0,
     };
 
     if (editingId !== null) {
@@ -412,6 +425,26 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
                 onCategoryCreated={(name) => setSelectedCategory(name)}
               />
 
+              {recordType === 'expense' && (
+                <TouchableOpacity
+                  style={[
+                    styles.reimbChip,
+                    { borderColor: reimbursable ? '#FF9500' : colors.border, backgroundColor: reimbursable ? 'rgba(255,149,0,0.10)' : colors.surface },
+                  ]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setReimbursable((prev) => !prev);
+                  }}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={reimbursable ? '取消待报销标记' : '标记为待报销'}
+                >
+                  <Text style={[styles.reimbChipText, { color: reimbursable ? '#FF9500' : colors.textHint }]}>
+                    🧾 待报销{reimbursable ? ' ✓' : ''}
+                  </Text>
+                </TouchableOpacity>
+              )}
+
               <View style={[styles.detailRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <TextInput
                   style={[styles.noteInput, { color: colors.textPrimary }]}
@@ -541,6 +574,18 @@ const styles = StyleSheet.create({
   },
   amountBlock: {
     marginBottom: 12,
+  },
+  reimbChip: {
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginBottom: 10,
+  },
+  reimbChipText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   detailRow: {
     flexDirection: 'row',

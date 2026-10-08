@@ -26,8 +26,12 @@ export function groupByDate(transactions: Transaction[]): DailyGroup[] {
       let dayExpense = 0;
       let dayIncome = 0;
       items.forEach((t) => {
-        if (t.type === 'expense') dayExpense += t.amount;
-        else dayIncome += t.amount;
+        if (t.type === 'expense') {
+          // 已报销的垫付不计入当日支出（列表里仍展示）
+          if (t.reimbursable !== 2) dayExpense += t.amount;
+        } else {
+          dayIncome += t.amount;
+        }
       });
       return {
         date,

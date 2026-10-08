@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { getDatabase } from './index';
 import { escapeLike } from '../utils/sql';
 import type { DateRange } from '../utils/dateRange';
@@ -9,6 +10,8 @@ export interface TransactionInput {
   category_name: string;
   note: string;
   date: string;
+  /** 报销标记：0 普通 / 1 待报销 / 2 已报销；缺省按 0 处理 */
+  reimbursable?: number;
 }
 
 const ORDER = 'ORDER BY date DESC, created_at DESC';
@@ -45,9 +48,12 @@ export function searchTransactions(keyword: string): Transaction[] {
   );
 }
 
+/** 已报销的支出不计入任何支出统计（列表里保留展示） */
+const NOT_REIMBURSED = 'AND reimbursable != 2';
+
 export function sumExpenseBetween(range: DateRange): number {
   const row = getDatabase().getFirstSync<{ total: number }>(
-    "SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE type = 'expense' AND date >= ? AND date <= ?",
+    `SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE type = 'expense' AND date >= ? AND date <= ? ${NOT_REIMBURSED}`,
     range.start,
     range.end,
   );
@@ -56,7 +62,7 @@ export function sumExpenseBetween(range: DateRange): number {
 
 export function sumTotalsBetween(range: DateRange): { expense: number; income: number } {
   const row = getDatabase().getFirstSync<{ expense: number; income: number }>(
-    "SELECT COALESCE(SUM(CASE WHEN type = 'expense' THEN amount END), 0) AS expense, COALESCE(SUM(CASE WHEN type = 'income' THEN amount END), 0) AS income FROM transactions WHERE date >= ? AND date <= ?",
+    `SELECT COALESCE(SUM(CASE WHEN type = 'expense' AND reimbursable != 2 THEN amount END), 0) AS expense, COALESCE(SUM(CASE WHEN type = 'income' THEN amount END), 0) AS income FROM transactions WHERE date >= ? AND date <= ?`,
     range.start,
     range.end,
   );
@@ -86,7 +92,7 @@ export function countCategoryUsageSince(
 /** 按分类汇总区间内支出；聚合在库里完成，耗时与记录数量基本无关 */
 export function sumExpenseByCategoryBetween(range: DateRange): CategoryExpense[] {
   return getDatabase().getAllSync<CategoryExpense>(
-    "SELECT category_name, SUM(amount) AS total FROM transactions WHERE type = 'expense' AND date >= ? AND date <= ? GROUP BY category_name",
+    `SELECT category_name, SUM(amount) AS total FROM transactions WHERE type = 'expense' AND date >= ? AND date <= ? ${NOT_REIMBURSED} GROUP BY category_name`,
     range.start,
     range.end,
   );
@@ -138,7 +144,7 @@ export function findQuickCandidates(since: string, limit: number): QuickCandidat
 
 export function insertTransaction(input: TransactionInput, now: string): number {
   const result = getDatabase().runSync(
-    'INSERT INTO transactions (type, amount, category_name, note, date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO transactions (type, amount, category_name, note, date, created_at, updated_at, reimbursable) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     input.type,
     input.amount,
     input.category_name,
@@ -146,6 +152,7 @@ export function insertTransaction(input: TransactionInput, now: string): number 
     input.date,
     now,
     now,
+    input.reimbursable ?? 0,
   );
   return Number(result.lastInsertRowId);
 }
@@ -153,12 +160,13 @@ export function insertTransaction(input: TransactionInput, now: string): number 
 /** 返回受影响行数；为 0 说明记录已不存在 */
 export function updateTransaction(id: number, input: TransactionInput, now: string): number {
   const result = getDatabase().runSync(
-    'UPDATE transactions SET type = ?, amount = ?, category_name = ?, note = ?, date = ?, updated_at = ? WHERE id = ?',
+    'UPDATE transactions SET type = ?, amount = ?, category_name = ?, note = ?, date = ?, reimbursable = ?, updated_at = ? WHERE id = ?',
     input.type,
     input.amount,
     input.category_name,
     input.note,
     input.date,
+    input.reimbursable ?? 0,
     now,
     id,
   );
@@ -167,4 +175,58 @@ export function updateTransaction(id: number, input: TransactionInput, now: stri
 
 export function deleteTransaction(id: number): void {
   getDatabase().runSync('DELETE FROM transactions WHERE id = ?', id);
+}
+
+/** 全部待报销（垫付中）的支出，跨月份累计 */
+export function listPendingReimbursements(): Transaction[] {
+  return getDatabase().getAllSync<Transaction>(
+    "SELECT * FROM transactions WHERE type = 'expense' AND reimbursable = 1 ORDER BY date DESC, id DESC",
+  );
+}
+
+/** 标记某笔垫付已报销到账（冲销：不再计入支出统计，列表里保留并带「已报销」标记） */
+export function markReimbursed(id: number, now: string): void {
+  getDatabase().runSync(
+    'UPDATE transactions SET reimbursable = 2, updated_at = ? WHERE id = ?',
+    now,
+    id,
+  );
+}
+
+export interface MonthlyTotals {
+  /** 'YYYY-MM' */
+  month: string;
+  expense: number;
+  income: number;
+}
+
+/**
+ * 以 anchor 月为最新一个月，取最近 count 个月（旧→新排列）的收支合计；
+ * 没有账单的月份补 0，保证图表月份连续；已报销支出不计入。
+ */
+export function sumTotalsByRecentMonths(
+  count: number,
+  anchor: dayjs.Dayjs = dayjs(),
+): MonthlyTotals[] {
+  const start = anchor.subtract(count - 1, 'month').startOf('month').format('YYYY-MM-DD');
+  const end = anchor.endOf('month').format('YYYY-MM-DD');
+  const rows = getDatabase().getAllSync<{ month: string; expense: number; income: number }>(
+    `SELECT substr(date, 1, 7) AS month,
+            COALESCE(SUM(CASE WHEN type = 'expense' AND reimbursable != 2 THEN amount END), 0) AS expense,
+            COALESCE(SUM(CASE WHEN type = 'income' THEN amount END), 0) AS income
+     FROM transactions
+     WHERE date >= ? AND date <= ?
+     GROUP BY month`,
+    start,
+    end,
+  );
+  const byMonth = new Map(rows.map((row) => [row.month, row]));
+
+  const result: MonthlyTotals[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const month = anchor.subtract(i, 'month').format('YYYY-MM');
+    const row = byMonth.get(month);
+    result.push({ month, expense: row?.expense ?? 0, income: row?.income ?? 0 });
+  }
+  return result;
 }

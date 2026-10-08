@@ -9,6 +9,8 @@ export interface Transaction {
   date: string;
   created_at: string;
   updated_at: string;
+  /** 报销标记：0 普通 / 1 待报销（垫付中）/ 2 已报销（不计入支出统计，列表里保留） */
+  reimbursable: number;
 }
 
 export interface Category {

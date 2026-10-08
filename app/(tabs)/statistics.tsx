@@ -9,13 +9,22 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import dayjs from 'dayjs';
 import { PieChart, PIE_COLORS } from '../../src/components/PieChart';
-import { sumExpenseByCategoryBetween, sumTotalsBetween } from '../../src/database/transactions';
+import {
+  listPendingReimbursements,
+  markReimbursed,
+  sumExpenseByCategoryBetween,
+  sumTotalsBetween,
+  sumTotalsByRecentMonths,
+  type MonthlyTotals,
+} from '../../src/database/transactions';
 import { useTheme } from '../../src/context/ThemeContext';
 import { cardShadow } from '../../src/constants/shadows';
 import { monthRange, weekComparisonAnchor, weekRange } from '../../src/utils/dateRange';
+import type { Transaction } from '../../src/types';
 
 interface CategoryStat {
   label: string;
@@ -37,6 +46,8 @@ export default function StatisticsScreen() {
   const [totalIncome, setTotalIncome] = useState(0);
   const [categoryStats, setCategoryStats] = useState<CategoryStat[]>([]);
   const [weekCompare, setWeekCompare] = useState<WeekCompareItem[]>([]);
+  const [pendingList, setPendingList] = useState<Transaction[]>([]);
+  const [monthlyTotals, setMonthlyTotals] = useState<MonthlyTotals[]>([]);
 
   const loadData = useCallback(() => {
     const month = monthRange(currentMonth);
@@ -44,6 +55,10 @@ export default function StatisticsScreen() {
     const totals = sumTotalsBetween(month);
     setTotalExpense(totals.expense);
     setTotalIncome(totals.income);
+
+    // 待报销（垫付中）跨月累计；月度报告取近 12 个月（图只用最近 6 个月）
+    setPendingList(listPendingReimbursements());
+    setMonthlyTotals(sumTotalsByRecentMonths(12, currentMonth));
 
     const cats: CategoryStat[] = sumExpenseByCategoryBetween(month)
       .map((row) => ({ label: row.category_name, value: row.total }))
@@ -98,6 +113,34 @@ export default function StatisticsScreen() {
     }
   };
 
+  const handleMarkReimbursed = useCallback(
+    (transaction: Transaction) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      markReimbursed(transaction.id, dayjs().format('YYYY-MM-DD HH:mm:ss'));
+      loadData();
+    },
+    [loadData],
+  );
+
+  // 月度报告的派生数据：环比、近 6 月结余、近 12 月累计
+  const thisMonthTotals = monthlyTotals[monthlyTotals.length - 1];
+  const lastMonthTotals = monthlyTotals[monthlyTotals.length - 2];
+  const months6 = monthlyTotals.slice(-6);
+  const yearTotals = monthlyTotals.reduce(
+    (acc, m) => ({ expense: acc.expense + m.expense, income: acc.income + m.income }),
+    { expense: 0, income: 0 },
+  );
+  const momExpense =
+    lastMonthTotals && lastMonthTotals.expense > 0 && thisMonthTotals
+      ? ((thisMonthTotals.expense - lastMonthTotals.expense) / lastMonthTotals.expense) * 100
+      : null;
+  const momIncome =
+    lastMonthTotals && lastMonthTotals.income > 0 && thisMonthTotals
+      ? ((thisMonthTotals.income - lastMonthTotals.income) / lastMonthTotals.income) * 100
+      : null;
+  const maxAbsBalance = Math.max(...months6.map((m) => Math.abs(m.income - m.expense)), 1);
+  const pendingTotal = pendingList.reduce((sum, t) => sum + t.amount, 0);
+
   const isCurrentMonth = currentMonth.isSame(dayjs(), 'month');
   const weekAnchor = weekComparisonAnchor(currentMonth);
   const [thisWeekLabel, lastWeekLabel] = isCurrentMonth ? ['本周', '上周'] : ['月末周', '前一周'];
@@ -150,6 +193,136 @@ export default function StatisticsScreen() {
             </Text>
           </View>
         </View>
+
+        {/* 月度报告 */}
+        <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+          <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>月度报告</Text>
+
+          <View style={styles.momRow}>
+            <View style={styles.momItem}>
+              <Text style={[styles.momLabel, { color: colors.textHint }]}>支出较上月</Text>
+              <Text
+                style={[
+                  styles.momValue,
+                  {
+                    color:
+                      momExpense == null
+                        ? colors.textHint
+                        : momExpense > 0
+                          ? colors.expense
+                          : colors.income,
+                  },
+                ]}
+              >
+                {momExpense == null ? '—' : `${momExpense > 0 ? '+' : ''}${momExpense.toFixed(0)}%`}
+              </Text>
+            </View>
+            <View style={[styles.momDivider, { backgroundColor: colors.border }]} />
+            <View style={styles.momItem}>
+              <Text style={[styles.momLabel, { color: colors.textHint }]}>收入较上月</Text>
+              <Text
+                style={[
+                  styles.momValue,
+                  {
+                    color:
+                      momIncome == null
+                        ? colors.textHint
+                        : momIncome >= 0
+                          ? colors.income
+                          : colors.expense,
+                  },
+                ]}
+              >
+                {momIncome == null ? '—' : `${momIncome > 0 ? '+' : ''}${momIncome.toFixed(0)}%`}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={[styles.chartTitle, { color: colors.textHint }]}>近 6 个月结余（收入 − 支出）</Text>
+          <View style={styles.chartRow}>
+            {months6.map((m) => {
+              const balance = m.income - m.expense;
+              return (
+                <View key={m.month} style={styles.barCol}>
+                  <View style={styles.barTopHalf}>
+                    {balance > 0 && (
+                      <View
+                        style={[
+                          styles.bar,
+                          {
+                            height: `${(balance / maxAbsBalance) * 100}%`,
+                            backgroundColor: colors.income,
+                          },
+                        ]}
+                      />
+                    )}
+                  </View>
+                  <View style={[styles.baseLine, { backgroundColor: colors.border }]} />
+                  <View style={styles.barBottomHalf}>
+                    {balance < 0 && (
+                      <View
+                        style={[
+                          styles.bar,
+                          {
+                            height: `${(-balance / maxAbsBalance) * 100}%`,
+                            backgroundColor: colors.expense,
+                          },
+                        ]}
+                      />
+                    )}
+                  </View>
+                  <Text style={[styles.barMonth, { color: colors.textSecondary }]}>
+                    {dayjs(`${m.month}-01`).format('M月')}
+                  </Text>
+                  <Text style={[styles.barVal, { color: balance >= 0 ? colors.income : colors.expense }]}>
+                    {balance >= 0 ? '+' : '-'}
+                    {Math.abs(Math.round(balance))}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+
+          <Text style={[styles.yearText, { color: colors.textHint }]}>
+            近12个月 · 支出 ¥{yearTotals.expense.toFixed(0)} · 收入 ¥{yearTotals.income.toFixed(0)} · 结余 ¥
+            {(yearTotals.income - yearTotals.expense).toFixed(0)}
+          </Text>
+        </View>
+
+        {/* 垫付中（待报销） */}
+        {pendingList.length > 0 && (
+          <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+            <View style={styles.pendHeader}>
+              <Text style={[styles.cardTitle, { color: colors.textPrimary, marginBottom: 0 }]}>🧾 垫付中</Text>
+              <Text style={[styles.pendTotal, { color: '#FF9500' }]}>
+                {pendingList.length} 笔 · ¥{pendingTotal.toFixed(2)}
+              </Text>
+            </View>
+            {pendingList.map((t) => (
+              <View key={t.id} style={[styles.pendRow, { borderBottomColor: colors.border }]}>
+                <View style={styles.pendInfo}>
+                  <Text style={[styles.pendMain, { color: colors.textPrimary }]} numberOfLines={1}>
+                    {t.category_name}
+                    {t.note ? ` · ${t.note}` : ''}
+                  </Text>
+                  <Text style={[styles.pendSub, { color: colors.textHint }]}>
+                    {dayjs(t.date).format('M月D日')}
+                  </Text>
+                </View>
+                <Text style={[styles.pendAmount, { color: colors.expense }]}>¥{t.amount.toFixed(2)}</Text>
+                <TouchableOpacity
+                  style={[styles.pendBtn, { backgroundColor: colors.primaryLight }]}
+                  onPress={() => handleMarkReimbursed(t)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={`标记${t.category_name}已到账`}
+                >
+                  <Text style={[styles.pendBtnText, { color: colors.primary }]}>已到账</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        )}
 
         {/* 分类饼图 */}
         <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
@@ -333,6 +506,116 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     marginBottom: 12,
+  },
+  momRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  momItem: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  momLabel: {
+    fontSize: 12,
+    marginBottom: 4,
+  },
+  momValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  momDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 28,
+  },
+  chartTitle: {
+    fontSize: 12,
+    marginBottom: 10,
+  },
+  chartRow: {
+    flexDirection: 'row',
+    height: 110,
+  },
+  barCol: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  barTopHalf: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    width: '100%',
+  },
+  barBottomHalf: {
+    flex: 1,
+    justifyContent: 'flex-start',
+    alignItems: 'center',
+    width: '100%',
+  },
+  bar: {
+    width: 16,
+    borderRadius: 3,
+  },
+  baseLine: {
+    width: '100%',
+    height: StyleSheet.hairlineWidth,
+  },
+  barMonth: {
+    fontSize: 11,
+    marginTop: 4,
+  },
+  barVal: {
+    fontSize: 10,
+    fontVariant: ['tabular-nums'],
+  },
+  yearText: {
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 12,
+  },
+  pendHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  pendTotal: {
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  pendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  pendInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
+  pendMain: {
+    fontSize: 13,
+  },
+  pendSub: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  pendAmount: {
+    fontSize: 14,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  pendBtn: {
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  pendBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   legend: {
     flexDirection: 'row',

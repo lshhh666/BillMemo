@@ -30,6 +30,23 @@ export const TransactionItem = memo(function TransactionItem({
       </View>
       <View style={styles.info}>
         <Text style={[styles.category, { color: colors.textPrimary }]}>{transaction.category_name}</Text>
+        {(transaction.reimbursable === 1 || transaction.reimbursable === 2) && (
+          <View
+            style={[
+              styles.badge,
+              { backgroundColor: transaction.reimbursable === 1 ? 'rgba(255,149,0,0.14)' : colors.primaryLight },
+            ]}
+          >
+            <Text
+              style={[
+                styles.badgeText,
+                { color: transaction.reimbursable === 1 ? '#FF9500' : colors.income },
+              ]}
+            >
+              {transaction.reimbursable === 1 ? '待报销' : '已报销'}
+            </Text>
+          </View>
+        )}
         {transaction.note ? (
           <Text style={[styles.note, { color: colors.textHint }]} numberOfLines={1}>
             {transaction.note}
@@ -83,6 +100,17 @@ const styles = StyleSheet.create({
   category: {
     fontSize: 15,
     fontWeight: '500',
+  },
+  badge: {
+    alignSelf: 'flex-start',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    marginTop: 3,
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: '600',
   },
   note: {
     fontSize: 12,

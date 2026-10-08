@@ -11,6 +11,7 @@ function tx(partial: Partial<Transaction> & Pick<Transaction, 'id' | 'date' | 'a
     note: '',
     created_at: `${partial.date} 12:00:00`,
     updated_at: `${partial.date} 12:00:00`,
+    reimbursable: 0,
     ...partial,
   };
 }
@@ -45,6 +46,15 @@ describe('groupByDate', () => {
     const [group] = groupByDate([tx({ id: 1, date: '2026-09-10', amount: 88, type: 'income' })]);
     expect(group.dayExpense).toBe(0);
     expect(group.dayIncome).toBe(88);
+  });
+
+  test('已报销的支出不计入日支出，待报销正常计入', () => {
+    const [group] = groupByDate([
+      tx({ id: 1, date: '2026-09-10', amount: 30, type: 'expense', reimbursable: 2 }),
+      tx({ id: 2, date: '2026-09-10', amount: 50, type: 'expense', reimbursable: 1 }),
+    ]);
+    expect(group.dayExpense).toBe(50);
+    expect(group.transactions).toHaveLength(2);
   });
 
   test('日期标签使用中文星期', () => {

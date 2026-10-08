@@ -126,8 +126,12 @@ export default function HomeScreen() {
     let totalExpense = 0;
     let totalIncome = 0;
     transactions.forEach((t) => {
-      if (t.type === 'expense') totalExpense += t.amount;
-      else totalIncome += t.amount;
+      if (t.type === 'expense') {
+        // 已报销的垫付不计入支出
+        if (t.reimbursable !== 2) totalExpense += t.amount;
+      } else {
+        totalIncome += t.amount;
+      }
     });
 
     setGroups(groupByDate(transactions));
@@ -314,7 +318,7 @@ export default function HomeScreen() {
     filteredGroups.forEach((g) => {
       count += g.transactions.length;
       g.transactions.forEach((t) => {
-        if (t.type === 'expense') totalAmount += t.amount;
+        if (t.type === 'expense' && t.reimbursable !== 2) totalAmount += t.amount;
       });
     });
 

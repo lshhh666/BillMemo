@@ -49,7 +49,7 @@ export function restoreBackup(backup: BackupFile): number {
     }
     for (const t of backup.transactions) {
       db.runSync(
-        'INSERT INTO transactions (id, type, amount, category_name, note, date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO transactions (id, type, amount, category_name, note, date, created_at, updated_at, reimbursable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         t.id,
         t.type,
         t.amount,
@@ -58,6 +58,7 @@ export function restoreBackup(backup: BackupFile): number {
         t.date,
         t.created_at ?? now,
         t.updated_at ?? now,
+        t.reimbursable ?? 0,
       );
     }
     for (const b of backup.budgets) {

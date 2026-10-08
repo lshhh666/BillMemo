@@ -22,7 +22,8 @@ export function seedDatabase(db: SQLiteDatabase) {
       note TEXT DEFAULT '',
       date TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+      reimbursable INTEGER NOT NULL DEFAULT 0
     );
 
     CREATE TABLE IF NOT EXISTS budgets (
@@ -70,6 +71,12 @@ export function seedDatabase(db: SQLiteDatabase) {
   const columns = db.getAllSync<{ name: string }>('PRAGMA table_info(categories)');
   if (!columns.some((col) => col.name === 'icon_key')) {
     db.execSync('ALTER TABLE categories ADD COLUMN icon_key TEXT');
+  }
+
+  // 旧版本升级：给已存在的 transactions 表补 reimbursable 列（报销标记用）
+  const txColumns = db.getAllSync<{ name: string }>('PRAGMA table_info(transactions)');
+  if (!txColumns.some((col) => col.name === 'reimbursable')) {
+    db.execSync('ALTER TABLE transactions ADD COLUMN reimbursable INTEGER NOT NULL DEFAULT 0');
   }
 
   const existing = db.getFirstSync<{ cnt: number }>(
