@@ -182,8 +182,18 @@ export default function ProfileScreen() {
     }
 
     setChecking(true);
+    // 更新服务器在境外，网络不佳时请求可能长时间无响应；15 秒未结果主动放弃并提示
+    let checkTimer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const check = await Updates.checkForUpdateAsync();
+      const check = await Promise.race([
+        Updates.checkForUpdateAsync(),
+        new Promise<never>((_, reject) => {
+          checkTimer = setTimeout(
+            () => reject(new Error('检查超时：连接更新服务器太慢，可切换网络（WiFi/流量）后重试')),
+            15000,
+          );
+        }),
+      ]);
       if (check.isAvailable) {
         // 待下载更新的说明在它的 manifest 里：版本号取 expoClient.version，
         // 更新说明取发布时 eas update -m 传入的 message（按行拆成清单展示）
@@ -200,14 +210,25 @@ export default function ProfileScreen() {
     } catch (e: any) {
       showAlert('检查失败', e?.message ?? String(e));
     } finally {
+      if (checkTimer) clearTimeout(checkTimer);
       setChecking(false);
     }
   }, [appVersion, isExpoGo]);
 
   const handleDownloadUpdate = useCallback(async () => {
     setDownloading(true);
+    // 下载可能因网络慢而久等；120 秒仍未完成就明确提示，避免无限转圈
+    let downloadTimer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const result = await Updates.fetchUpdateAsync();
+      const result = await Promise.race([
+        Updates.fetchUpdateAsync(),
+        new Promise<never>((_, reject) => {
+          downloadTimer = setTimeout(
+            () => reject(new Error('下载超时：网络较慢，建议切换网络后重试')),
+            120000,
+          );
+        }),
+      ]);
       if (result.isNew) {
         setShowUpdateModal(false);
         showAlert(
@@ -231,6 +252,7 @@ export default function ProfileScreen() {
       setShowUpdateModal(false);
       showAlert('下载失败', e?.message ?? String(e));
     } finally {
+      if (downloadTimer) clearTimeout(downloadTimer);
       setDownloading(false);
     }
   }, []);
