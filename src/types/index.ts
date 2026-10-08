@@ -58,6 +58,8 @@ export interface RecurringBill {
   enabled: number;
   /** 最近已处理（确认或跳过）的月份 'YYYY-MM'，防止同月重复提醒 */
   last_handled: string | null;
+  /** 最近一次处理方式：'recorded' 已确认入账 / 'skipped' 已跳过；旧数据为 null 视为 recorded */
+  last_action?: string | null;
   created_at: string;
   updated_at: string;
 }

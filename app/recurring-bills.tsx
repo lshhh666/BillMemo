@@ -22,6 +22,7 @@ import { AmountInput } from '../src/components/AmountInput';
 import { CategoryGrid } from '../src/components/CategoryGrid';
 import { listCategories, listCategoriesByType } from '../src/database/categories';
 import {
+  billStatusThisMonth,
   deleteRecurringBill,
   insertRecurringBill,
   listRecurringBills,
@@ -38,6 +39,7 @@ const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 export default function RecurringBillsScreen() {
   const { colors } = useTheme();
   const [bills, setBills] = useState<RecurringBill[]>(() => listRecurringBills());
+  const today = dayjs().format('YYYY-MM-DD');
 
   // 新建 / 编辑表单
   const [formVisible, setFormVisible] = useState(false);
@@ -186,6 +188,8 @@ export default function RecurringBillsScreen() {
             const isExpense = bill.type === 'expense';
             const iconSource = categoryIconSource(iconByName[bill.category_name] ?? bill.category_name);
             const paused = bill.enabled !== 1;
+            // 本月状态徽章：待记账（到期未处理）/ 已记账 / 本月跳过；未到期不显示
+            const status = paused ? null : billStatusThisMonth(bill, today);
             return (
               <TouchableOpacity
                 key={bill.id}
@@ -208,6 +212,21 @@ export default function RecurringBillsScreen() {
                     {isExpense ? '支出' : '收入'} · {bill.category_name} · 每月{bill.day_of_month}日
                     {paused ? ' · 已暂停' : ''}
                   </Text>
+                  {status === 'due' && (
+                    <View style={[styles.statusChip, { backgroundColor: 'rgba(255,149,0,0.12)' }]}>
+                      <Text style={[styles.statusText, { color: '#FF9500' }]}>待记账</Text>
+                    </View>
+                  )}
+                  {status === 'recorded' && (
+                    <View style={[styles.statusChip, { backgroundColor: colors.primaryLight }]}>
+                      <Text style={[styles.statusText, { color: colors.income }]}>已记账</Text>
+                    </View>
+                  )}
+                  {status === 'skipped' && (
+                    <View style={[styles.statusChip, { backgroundColor: colors.border }]}>
+                      <Text style={[styles.statusText, { color: colors.textHint }]}>本月跳过</Text>
+                    </View>
+                  )}
                 </View>
                 <Text
                   style={[styles.billAmount, { color: isExpense ? colors.expense : colors.income }]}
@@ -439,6 +458,17 @@ const styles = StyleSheet.create({
   billSub: {
     fontSize: 11.5,
     marginTop: 2,
+  },
+  statusChip: {
+    alignSelf: 'flex-start',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    marginTop: 4,
+  },
+  statusText: {
+    fontSize: 10,
+    fontWeight: '600',
   },
   billAmount: {
     fontSize: 15,

@@ -55,11 +55,17 @@ export function setRecurringBillEnabled(id: number, enabled: boolean, now: strin
   getDatabase().runSync('UPDATE recurring_bills SET enabled = ?, updated_at = ? WHERE id = ?', enabled ? 1 : 0, now, id);
 }
 
-/** 记录某月已处理（确认入账或跳过），同月不再提醒 */
-export function markRecurringBillHandled(id: number, month: string, now: string): void {
+/** 记录某月已处理；action 区分「已确认入账」和「本月跳过」，同月不再提醒 */
+export function markRecurringBillHandled(
+  id: number,
+  month: string,
+  action: 'recorded' | 'skipped',
+  now: string,
+): void {
   getDatabase().runSync(
-    'UPDATE recurring_bills SET last_handled = ?, updated_at = ? WHERE id = ?',
+    'UPDATE recurring_bills SET last_handled = ?, last_action = ?, updated_at = ? WHERE id = ?',
     month,
+    action,
     now,
     id,
   );
@@ -81,4 +87,15 @@ export function getDueBills(today: string): RecurringBill[] {
       bill.last_handled !== month &&
       billDueDateOfMonth(bill.day_of_month, month) <= today,
   );
+}
+
+/** 账单本月的状态，管理页据此显示徽章 */
+export type BillMonthStatus = 'recorded' | 'skipped' | 'due' | 'upcoming';
+
+export function billStatusThisMonth(bill: RecurringBill, today: string): BillMonthStatus {
+  const month = today.slice(0, 7);
+  if (bill.last_handled === month) {
+    return bill.last_action === 'skipped' ? 'skipped' : 'recorded';
+  }
+  return billDueDateOfMonth(bill.day_of_month, month) <= today ? 'due' : 'upcoming';
 }

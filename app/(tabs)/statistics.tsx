@@ -15,7 +15,9 @@ import dayjs from 'dayjs';
 import { PieChart, PIE_COLORS } from '../../src/components/PieChart';
 import {
   listPendingReimbursements,
+  listReimbursed,
   markReimbursed,
+  revertReimbursement,
   sumExpenseByCategoryBetween,
   sumTotalsBetween,
   sumTotalsByRecentMonths,
@@ -23,6 +25,7 @@ import {
 } from '../../src/database/transactions';
 import { useTheme } from '../../src/context/ThemeContext';
 import { cardShadow } from '../../src/constants/shadows';
+import { showAlert } from '../../src/utils/alert';
 import { monthRange, weekComparisonAnchor, weekRange } from '../../src/utils/dateRange';
 import type { Transaction } from '../../src/types';
 
@@ -47,6 +50,8 @@ export default function StatisticsScreen() {
   const [categoryStats, setCategoryStats] = useState<CategoryStat[]>([]);
   const [weekCompare, setWeekCompare] = useState<WeekCompareItem[]>([]);
   const [pendingList, setPendingList] = useState<Transaction[]>([]);
+  const [reimbursedList, setReimbursedList] = useState<Transaction[]>([]);
+  const [showReimbursed, setShowReimbursed] = useState(false);
   const [monthlyTotals, setMonthlyTotals] = useState<MonthlyTotals[]>([]);
 
   const loadData = useCallback(() => {
@@ -56,8 +61,9 @@ export default function StatisticsScreen() {
     setTotalExpense(totals.expense);
     setTotalIncome(totals.income);
 
-    // 待报销（垫付中）跨月累计；月度报告取近 12 个月（图只用最近 6 个月）
+    // 待报销（垫付中）跨月累计 + 已报销历史；月度报告取近 12 个月（图只用最近 6 个月）
     setPendingList(listPendingReimbursements());
+    setReimbursedList(listReimbursed());
     setMonthlyTotals(sumTotalsByRecentMonths(12, currentMonth));
 
     const cats: CategoryStat[] = sumExpenseByCategoryBetween(month)
@@ -122,6 +128,27 @@ export default function StatisticsScreen() {
     [loadData],
   );
 
+  const handleRevertReimbursement = useCallback(
+    (transaction: Transaction) => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      showAlert(
+        '恢复为待报销',
+        `把「${transaction.category_name} ¥${transaction.amount.toFixed(2)}」恢复成待报销？`,
+        [
+          { text: '取消', style: 'cancel' },
+          {
+            text: '恢复',
+            onPress: () => {
+              revertReimbursement(transaction.id, dayjs().format('YYYY-MM-DD HH:mm:ss'));
+              loadData();
+            },
+          },
+        ],
+      );
+    },
+    [loadData],
+  );
+
   // 月度报告的派生数据：环比、近 6 月结余、近 12 月累计
   const thisMonthTotals = monthlyTotals[monthlyTotals.length - 1];
   const lastMonthTotals = monthlyTotals[monthlyTotals.length - 2];
@@ -140,6 +167,10 @@ export default function StatisticsScreen() {
       : null;
   const maxAbsBalance = Math.max(...months6.map((m) => Math.abs(m.income - m.expense)), 1);
   const pendingTotal = pendingList.reduce((sum, t) => sum + t.amount, 0);
+  const thisMonthStr = dayjs().format('YYYY-MM');
+  const reimbursedThisMonth = reimbursedList
+    .filter((t) => (t.updated_at ?? '').slice(0, 7) === thisMonthStr)
+    .reduce((sum, t) => sum + t.amount, 0);
 
   const isCurrentMonth = currentMonth.isSame(dayjs(), 'month');
   const weekAnchor = weekComparisonAnchor(currentMonth);
@@ -242,41 +273,33 @@ export default function StatisticsScreen() {
           <View style={styles.chartRow}>
             {months6.map((m) => {
               const balance = m.income - m.expense;
+              const positive = balance >= 0;
+              // 高度按像素计算（避免百分比在不同容器下的取基准歧义），小值保底 4px、贴着底边
+              const barHeight =
+                balance === 0 ? 0 : Math.max(4, Math.round((Math.abs(balance) / maxAbsBalance) * 84));
               return (
                 <View key={m.month} style={styles.barCol}>
-                  <View style={styles.barTopHalf}>
-                    {balance > 0 && (
-                      <View
-                        style={[
-                          styles.bar,
-                          {
-                            height: `${(balance / maxAbsBalance) * 100}%`,
-                            backgroundColor: colors.income,
-                          },
-                        ]}
-                      />
-                    )}
-                  </View>
-                  <View style={[styles.baseLine, { backgroundColor: colors.border }]} />
-                  <View style={styles.barBottomHalf}>
-                    {balance < 0 && (
-                      <View
-                        style={[
-                          styles.bar,
-                          {
-                            height: `${(-balance / maxAbsBalance) * 100}%`,
-                            backgroundColor: colors.expense,
-                          },
-                        ]}
-                      />
-                    )}
-                  </View>
+                  <Text
+                    style={[
+                      styles.barVal,
+                      { color: balance === 0 ? colors.textHint : positive ? colors.income : colors.expense },
+                    ]}
+                  >
+                    {positive ? '+' : '-'}
+                    {Math.abs(Math.round(balance))}
+                  </Text>
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        height: barHeight,
+                        backgroundColor:
+                          balance === 0 ? 'transparent' : positive ? colors.income : colors.expense,
+                      },
+                    ]}
+                  />
                   <Text style={[styles.barMonth, { color: colors.textSecondary }]}>
                     {dayjs(`${m.month}-01`).format('M月')}
-                  </Text>
-                  <Text style={[styles.barVal, { color: balance >= 0 ? colors.income : colors.expense }]}>
-                    {balance >= 0 ? '+' : '-'}
-                    {Math.abs(Math.round(balance))}
                   </Text>
                 </View>
               );
@@ -289,14 +312,18 @@ export default function StatisticsScreen() {
           </Text>
         </View>
 
-        {/* 垫付中（待报销） */}
-        {pendingList.length > 0 && (
+        {/* 报销与垫付 */}
+        {(pendingList.length > 0 || reimbursedList.length > 0) && (
           <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
             <View style={styles.pendHeader}>
-              <Text style={[styles.cardTitle, { color: colors.textPrimary, marginBottom: 0 }]}>🧾 垫付中</Text>
-              <Text style={[styles.pendTotal, { color: '#FF9500' }]}>
-                {pendingList.length} 笔 · ¥{pendingTotal.toFixed(2)}
-              </Text>
+              <Text style={[styles.cardTitle, { color: colors.textPrimary, marginBottom: 0 }]}>🧾 报销与垫付</Text>
+              {pendingList.length > 0 ? (
+                <Text style={[styles.pendTotal, { color: '#FF9500' }]}>
+                  待报销 {pendingList.length} 笔 · ¥{pendingTotal.toFixed(2)}
+                </Text>
+              ) : (
+                <Text style={[styles.pendTotal, { color: colors.textHint }]}>无待报销</Text>
+              )}
             </View>
             {pendingList.map((t) => (
               <View key={t.id} style={[styles.pendRow, { borderBottomColor: colors.border }]}>
@@ -321,6 +348,50 @@ export default function StatisticsScreen() {
                 </TouchableOpacity>
               </View>
             ))}
+
+            {reimbursedList.length > 0 && (
+              <>
+                <TouchableOpacity
+                  style={styles.reimbSection}
+                  onPress={() => setShowReimbursed((visible) => !visible)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={showReimbursed ? '收起已报销记录' : '展开已报销记录'}
+                >
+                  <Text style={[styles.reimbSectionText, { color: colors.textHint }]}>
+                    已报销 {reimbursedList.length} 笔 · 本月 ¥{reimbursedThisMonth.toFixed(2)}{' '}
+                    {showReimbursed ? '▴ 收起' : '▾ 展开'}
+                  </Text>
+                </TouchableOpacity>
+                {showReimbursed &&
+                  reimbursedList.map((t) => (
+                    <View
+                      key={t.id}
+                      style={[styles.pendRow, styles.reimbRow, { borderBottomColor: colors.border }]}
+                    >
+                      <View style={styles.pendInfo}>
+                        <Text style={[styles.pendMain, { color: colors.textSecondary }]} numberOfLines={1}>
+                          {t.category_name}
+                          {t.note ? ` · ${t.note}` : ''}
+                        </Text>
+                        <Text style={[styles.pendSub, { color: colors.textHint }]}>
+                          记于 {dayjs(t.date).format('M月D日')} · 已报销
+                        </Text>
+                      </View>
+                      <Text style={[styles.pendAmount, { color: colors.textHint }]}>¥{t.amount.toFixed(2)}</Text>
+                      <TouchableOpacity
+                        style={[styles.pendBtn, { backgroundColor: colors.border }]}
+                        onPress={() => handleRevertReimbursement(t)}
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityLabel={`把${t.category_name}恢复为待报销`}
+                      >
+                        <Text style={[styles.pendBtnText, { color: colors.textSecondary }]}>恢复</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+              </>
+            )}
           </View>
         )}
 
@@ -535,31 +606,19 @@ const styles = StyleSheet.create({
   },
   chartRow: {
     flexDirection: 'row',
-    height: 110,
+    alignItems: 'flex-end',
+    height: 120,
+    marginTop: 4,
   },
   barCol: {
     flex: 1,
     alignItems: 'center',
-  },
-  barTopHalf: {
-    flex: 1,
     justifyContent: 'flex-end',
-    alignItems: 'center',
-    width: '100%',
-  },
-  barBottomHalf: {
-    flex: 1,
-    justifyContent: 'flex-start',
-    alignItems: 'center',
-    width: '100%',
   },
   bar: {
-    width: 16,
-    borderRadius: 3,
-  },
-  baseLine: {
-    width: '100%',
-    height: StyleSheet.hairlineWidth,
+    width: 18,
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
   },
   barMonth: {
     fontSize: 11,
@@ -567,6 +626,8 @@ const styles = StyleSheet.create({
   },
   barVal: {
     fontSize: 10,
+    marginBottom: 3,
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   yearText: {
@@ -616,6 +677,16 @@ const styles = StyleSheet.create({
   pendBtnText: {
     fontSize: 12,
     fontWeight: '600',
+  },
+  reimbSection: {
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  reimbSectionText: {
+    fontSize: 12,
+  },
+  reimbRow: {
+    opacity: 0.75,
   },
   legend: {
     flexDirection: 'row',

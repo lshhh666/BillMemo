@@ -318,6 +318,8 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
     recordType,
     editingId,
     editingTemplateId,
+    reimbursable,
+    editRequest,
     resetForm,
     onSaved,
     onClose,

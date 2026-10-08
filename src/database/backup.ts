@@ -89,7 +89,7 @@ export function restoreBackup(backup: BackupFile): number {
     }
     for (const b of backup.recurringBills) {
       db.runSync(
-        'INSERT INTO recurring_bills (id, title, type, amount, category_name, note, day_of_month, enabled, last_handled, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO recurring_bills (id, title, type, amount, category_name, note, day_of_month, enabled, last_handled, last_action, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         b.id,
         b.title ?? '',
         b.type,
@@ -99,6 +99,7 @@ export function restoreBackup(backup: BackupFile): number {
         b.day_of_month ?? 1,
         b.enabled ?? 1,
         b.last_handled ?? null,
+        (b as { last_action?: string | null }).last_action ?? null,
         b.created_at ?? now,
         b.updated_at ?? now,
       );

@@ -193,6 +193,23 @@ export function markReimbursed(id: number, now: string): void {
   );
 }
 
+/** 已报销（冲销）的历史记录，最近在前，默认最多 50 条 */
+export function listReimbursed(limit = 50): Transaction[] {
+  return getDatabase().getAllSync<Transaction>(
+    "SELECT * FROM transactions WHERE type = 'expense' AND reimbursable = 2 ORDER BY updated_at DESC, id DESC LIMIT ?",
+    limit,
+  );
+}
+
+/** 误标「已到账」时恢复为待报销 */
+export function revertReimbursement(id: number, now: string): void {
+  getDatabase().runSync(
+    'UPDATE transactions SET reimbursable = 1, updated_at = ? WHERE id = ?',
+    now,
+    id,
+  );
+}
+
 export interface MonthlyTotals {
   /** 'YYYY-MM' */
   month: string;

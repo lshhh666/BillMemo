@@ -243,7 +243,7 @@ export default function HomeScreen() {
         },
         now,
       );
-      markRecurringBillHandled(bill.id, month, now);
+      markRecurringBillHandled(bill.id, month, 'recorded', now);
       loadData();
       const label = bill.type === 'expense' ? '支出' : '收入';
       showToast(`已记${label} ¥${bill.amount.toFixed(2)} · ${bill.title}`, id);
@@ -254,7 +254,7 @@ export default function HomeScreen() {
   const handleSkipDueBill = useCallback(
     (bill: RecurringBill) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      markRecurringBillHandled(bill.id, dayjs().format('YYYY-MM'), dayjs().format('YYYY-MM-DD HH:mm:ss'));
+      markRecurringBillHandled(bill.id, dayjs().format('YYYY-MM'), 'skipped', dayjs().format('YYYY-MM-DD HH:mm:ss'));
       loadData();
       showToast(`已跳过本月「${bill.title}」，下月再提醒`);
     },

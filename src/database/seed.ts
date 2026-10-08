@@ -60,6 +60,7 @@ export function seedDatabase(db: SQLiteDatabase) {
       day_of_month INTEGER NOT NULL CHECK(day_of_month BETWEEN 1 AND 31),
       enabled INTEGER NOT NULL DEFAULT 1,
       last_handled TEXT,
+      last_action TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
     );
@@ -77,6 +78,12 @@ export function seedDatabase(db: SQLiteDatabase) {
   const txColumns = db.getAllSync<{ name: string }>('PRAGMA table_info(transactions)');
   if (!txColumns.some((col) => col.name === 'reimbursable')) {
     db.execSync('ALTER TABLE transactions ADD COLUMN reimbursable INTEGER NOT NULL DEFAULT 0');
+  }
+
+  // 旧版本升级：给已存在的 recurring_bills 表补 last_action 列（区分已记账/已跳过）
+  const billColumns = db.getAllSync<{ name: string }>('PRAGMA table_info(recurring_bills)');
+  if (billColumns.some((col) => col.name === 'last_handled') && !billColumns.some((col) => col.name === 'last_action')) {
+    db.execSync("ALTER TABLE recurring_bills ADD COLUMN last_action TEXT");
   }
 
   const existing = db.getFirstSync<{ cnt: number }>(
