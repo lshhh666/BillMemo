@@ -2,7 +2,7 @@
   "expo": {
     "name": "PureCash",
     "slug": "BillMemo",
-    "version": "1.8.1",
+    "version": "1.8.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -47,6 +47,7 @@
     ],
     "extra": {
       "router": {},
+      "releaseNotes": "更新说明显示机制修复（说明文字改走 app.json 通道）\n含 1.8.1 全部内容：待报销开关修复、报销中心（已报销历史/恢复）、柱状图重画、固定账单本月状态、检查更新超时提示",
       "eas": {
         "projectId": "920685ee-8520-4961-bd1b-ba989a192f7e"
       }

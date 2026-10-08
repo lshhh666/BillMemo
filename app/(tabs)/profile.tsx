@@ -195,13 +195,16 @@ export default function ProfileScreen() {
         }),
       ]);
       if (check.isAvailable) {
-        // 待下载更新的说明在它的 manifest 里：版本号取 expoClient.version，
-        // 更新说明取发布时 eas update -m 传入的 message（按行拆成清单展示）
+        // 待下载更新的版本号和更新说明都在它的 manifest 里：
+        // 版本号取 expoClient.version；更新说明取 app.json extra.releaseNotes
+        //（Expo 不会把 eas update -m 的文字下发到客户端，说明只能随 app.json 配置走）
         const manifest: any = check.manifest;
         const nextVersion = manifest?.extra?.expoClient?.version;
         setUpdateVersion(typeof nextVersion === 'string' ? nextVersion : appVersion);
         const message: unknown =
-          manifest?.extra?.message ?? manifest?.extra?.unifiedMap?.message;
+          manifest?.extra?.expoClient?.extra?.releaseNotes ??
+          manifest?.extra?.message ??
+          manifest?.extra?.unifiedMap?.message;
         setUpdateMessage(typeof message === 'string' && message.trim() ? message : '');
         setShowUpdateModal(true);
       } else {
