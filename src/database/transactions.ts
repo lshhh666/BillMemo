@@ -72,6 +72,8 @@ export function sumTotalsBetween(range: DateRange): { expense: number; income: n
 export interface CategoryExpense {
   category_name: string;
   total: number;
+  /** 该分类的笔数，本月总结展示用 */
+  cnt: number;
 }
 
 /** 自某日起各分类的记账次数（按类型），用于"常用分类排前" */
@@ -92,7 +94,7 @@ export function countCategoryUsageSince(
 /** 按分类汇总区间内支出；聚合在库里完成，耗时与记录数量基本无关 */
 export function sumExpenseByCategoryBetween(range: DateRange): CategoryExpense[] {
   return getDatabase().getAllSync<CategoryExpense>(
-    `SELECT category_name, SUM(amount) AS total FROM transactions WHERE type = 'expense' AND date >= ? AND date <= ? ${NOT_REIMBURSED} GROUP BY category_name`,
+    `SELECT category_name, SUM(amount) AS total, COUNT(*) AS cnt FROM transactions WHERE type = 'expense' AND date >= ? AND date <= ? ${NOT_REIMBURSED} GROUP BY category_name`,
     range.start,
     range.end,
   );

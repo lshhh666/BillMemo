@@ -32,6 +32,7 @@ import type { Transaction } from '../../src/types';
 interface CategoryStat {
   label: string;
   value: number;
+  cnt: number;
 }
 
 interface WeekCompareItem {
@@ -67,7 +68,7 @@ export default function StatisticsScreen() {
     setMonthlyTotals(sumTotalsByRecentMonths(12, currentMonth));
 
     const cats: CategoryStat[] = sumExpenseByCategoryBetween(month)
-      .map((row) => ({ label: row.category_name, value: row.total }))
+      .map((row) => ({ label: row.category_name, value: row.total, cnt: row.cnt }))
       .sort((a, b) => b.value - a.value);
     setCategoryStats(cats);
 
@@ -167,6 +168,7 @@ export default function StatisticsScreen() {
       : null;
   const maxAbsBalance = Math.max(...months6.map((m) => Math.abs(m.income - m.expense)), 1);
   const pendingTotal = pendingList.reduce((sum, t) => sum + t.amount, 0);
+  const monthTxCount = categoryStats.reduce((sum, c) => sum + c.cnt, 0);
   const thisMonthStr = dayjs().format('YYYY-MM');
   const reimbursedThisMonth = reimbursedList
     .filter((t) => (t.updated_at ?? '').slice(0, 7) === thisMonthStr)
@@ -476,34 +478,61 @@ export default function StatisticsScreen() {
           )}
         </View>
 
-        {/* 排行 */}
+        {/* 本月总结 */}
         <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
-          <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>支出排行</Text>
+          <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>📊 本月总结</Text>
+          <View style={[styles.monthSummaryHeader, { borderBottomColor: colors.border }]}>
+            <View style={styles.monthSummaryItem}>
+              <Text style={[styles.monthSummaryLabel, { color: colors.textHint }]}>总支出</Text>
+              <Text style={[styles.monthSummaryValue, { color: colors.expense }]}>
+                ¥{totalExpense.toFixed(2)}
+              </Text>
+              <Text style={[styles.monthSummarySub, { color: colors.textHint }]}>{monthTxCount} 笔</Text>
+            </View>
+            <View style={styles.monthSummaryItem}>
+              <Text style={[styles.monthSummaryLabel, { color: colors.textHint }]}>总收入</Text>
+              <Text style={[styles.monthSummaryValue, { color: colors.income }]}>
+                ¥{totalIncome.toFixed(2)}
+              </Text>
+              <Text style={[styles.monthSummarySub, { color: colors.textHint }]}>结余 {totalIncome - totalExpense >= 0 ? '+' : '-'}¥{Math.abs(totalIncome - totalExpense).toFixed(0)}</Text>
+            </View>
+          </View>
           {categoryStats.length === 0 ? (
             <Text style={[styles.noData, { color: colors.textHint }]}>本月暂无支出</Text>
           ) : (
-            categoryStats.map((cat, i) => (
-              <View key={cat.label} style={[styles.rankItem, { borderBottomColor: colors.border }]}>
-                <View style={styles.rankLeft}>
-                  <Text style={[styles.rankNum, { color: colors.textHint }]}>{i + 1}</Text>
-                  <Text style={[styles.rankLabel, { color: colors.textPrimary }]}>{cat.label}</Text>
-                </View>
-                <View style={styles.rankRight}>
-                  <Text style={[styles.rankValue, { color: colors.textPrimary }]}>¥{cat.value.toFixed(2)}</Text>
-                  <View style={[styles.rankBarWrap, { backgroundColor: colors.border }]}>
-                    <View
-                      style={[
-                        styles.rankBar,
-                        {
-                          width: `${totalExpense > 0 ? (cat.value / totalExpense) * 100 : 0}%`,
-                          backgroundColor: PIE_COLORS[i % PIE_COLORS.length],
-                        },
-                      ]}
-                    />
+            categoryStats.map((cat, i) => {
+              const percent = totalExpense > 0 ? (cat.value / totalExpense) * 100 : 0;
+              return (
+                <View key={cat.label} style={[styles.rankItem, { borderBottomColor: colors.border }]}>
+                  <View style={styles.rankLeft}>
+                    <Text style={[styles.rankNum, { color: colors.textHint }]}>{i + 1}</Text>
+                    <View style={styles.rankNameCol}>
+                      <Text style={[styles.rankLabel, { color: colors.textPrimary }]} numberOfLines={1}>
+                        {cat.label}
+                      </Text>
+                      <Text style={[styles.rankCount, { color: colors.textHint }]}>{cat.cnt} 笔</Text>
+                    </View>
+                  </View>
+                  <View style={styles.rankRight}>
+                    <View style={styles.rankAmountRow}>
+                      <Text style={[styles.rankValue, { color: colors.textPrimary }]}>¥{cat.value.toFixed(2)}</Text>
+                      <Text style={[styles.rankPercent, { color: colors.textHint }]}>{percent.toFixed(0)}%</Text>
+                    </View>
+                    <View style={[styles.rankBarWrap, { backgroundColor: colors.border }]}>
+                      <View
+                        style={[
+                          styles.rankBar,
+                          {
+                            width: `${percent}%`,
+                            backgroundColor: PIE_COLORS[i % PIE_COLORS.length],
+                          },
+                        ]}
+                      />
+                    </View>
                   </View>
                 </View>
-              </View>
-            ))
+              );
+            })
           )}
         </View>
       </ScrollView>
@@ -786,6 +815,46 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  monthSummaryHeader: {
+    flexDirection: 'row',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 4,
+  },
+  monthSummaryItem: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  monthSummaryLabel: {
+    fontSize: 11,
+    marginBottom: 3,
+  },
+  monthSummaryValue: {
+    fontSize: 16,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  monthSummarySub: {
+    fontSize: 10.5,
+    marginTop: 2,
+  },
+  rankNameCol: {
+    flexShrink: 1,
+  },
+  rankCount: {
+    fontSize: 10.5,
+    marginTop: 1,
+  },
+  rankAmountRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: 3,
+  },
+  rankPercent: {
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
   rankLeft: {
     flexDirection: 'row',
