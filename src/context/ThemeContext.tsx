@@ -16,7 +16,7 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 function readPersistedMode(fallback: ThemeMode): ThemeMode {
   try {
     const value = getSetting(THEME_MODE_KEY);
-    if (value === 'light' || value === 'dark') {
+    if (value === 'light' || value === 'dark' || value === 'auto') {
       return value;
     }
   } catch {}
@@ -31,27 +31,30 @@ function persistMode(mode: ThemeMode) {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
-  const [mode, setMode] = useState<ThemeMode>(() =>
-    readPersistedMode(systemScheme === 'dark' ? 'dark' : 'light'),
-  );
+  // 默认「跟随系统」；useColorScheme 变化时本组件重渲染，auto 模式即实时跟随
+  const [mode, setMode] = useState<ThemeMode>(() => readPersistedMode('auto'));
 
   const toggleTheme = useCallback(() => {
     setMode((prev) => {
-      const next = prev === 'light' ? 'dark' : 'light';
+      const resolved = prev === 'auto' ? (systemScheme === 'dark' ? 'dark' : 'light') : prev;
+      const next = resolved === 'dark' ? 'light' : 'dark';
       persistMode(next);
       return next;
     });
-  }, []);
+  }, [systemScheme]);
 
   const setTheme = useCallback((newMode: ThemeMode) => {
     setMode(newMode);
     persistMode(newMode);
   }, []);
 
+  const resolved: 'light' | 'dark' =
+    mode === 'auto' ? (systemScheme === 'dark' ? 'dark' : 'light') : mode;
+
   const value: ThemeContextValue = {
     mode,
-    colors: themes[mode],
-    isDark: mode === 'dark',
+    colors: themes[resolved],
+    isDark: resolved === 'dark',
     toggleTheme,
     setTheme,
   };

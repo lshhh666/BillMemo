@@ -53,7 +53,7 @@ export const themes: Record<string, ThemeColors> = {
   dark: DarkColors,
 };
 
-export type ThemeMode = 'light' | 'dark';
+export type ThemeMode = 'light' | 'dark' | 'auto';
 
 // 向后兼容：默认导出浅色主题
 export const Colors = LightColors;

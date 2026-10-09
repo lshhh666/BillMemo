@@ -23,6 +23,7 @@ import { getBudget, upsertBudget } from '../../src/database/budgets';
 import { listAllTransactions, sumExpenseBetween } from '../../src/database/transactions';
 import { THEME_MODE_KEY } from '../../src/database/settings';
 import { useTheme } from '../../src/context/ThemeContext';
+import type { ThemeMode } from '../../src/constants/colors';
 import { cardShadow } from '../../src/constants/shadows';
 import { showAlert } from '../../src/utils/alert';
 import { monthRange } from '../../src/utils/dateRange';
@@ -30,8 +31,14 @@ import { saveTextFile } from '../../src/utils/exportFile';
 import { UpdateModal } from '../../src/components/UpdateModal';
 import type { Budget } from '../../src/types';
 
+const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
+  { value: 'auto', label: '跟随系统' },
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+];
+
 export default function ProfileScreen() {
-  const { colors, toggleTheme, isDark, setTheme } = useTheme();
+  const { colors, isDark, setTheme, mode } = useTheme();
   const [budgetAmount, setBudgetAmount] = useState('');
   const [savedBudget, setSavedBudget] = useState<Budget | null>(null);
   const [monthExpense, setMonthExpense] = useState(0);
@@ -135,7 +142,7 @@ export default function ProfileScreen() {
               try {
                 const count = restoreBackup(backup);
                 const theme = backup.settings.find((s) => s.key === THEME_MODE_KEY)?.value;
-                if (theme === 'light' || theme === 'dark') setTheme(theme);
+                if (theme === 'light' || theme === 'dark' || theme === 'auto') setTheme(theme);
                 loadData();
                 showAlert('恢复完成', `已恢复 ${count} 笔账单`);
               } catch (e: any) {
@@ -268,15 +275,46 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* 主题切换 */}
         <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
-          <TouchableOpacity style={styles.menuItem} onPress={toggleTheme} activeOpacity={0.6}>
+          <View style={styles.menuItem}>
             <View style={styles.menuLeft}>
               <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={20} color={colors.textSecondary} />
               <Text style={[styles.menuText, { color: colors.textPrimary }]}>深色模式</Text>
             </View>
-            <View style={[styles.themeToggle, { backgroundColor: isDark ? colors.primary : colors.border }]}>
-              <View style={[styles.themeDot, { transform: [{ translateX: isDark ? 18 : 0 }] }]} />
-            </View>
-          </TouchableOpacity>
+          </View>
+          <View style={styles.themeOptions}>
+            {THEME_OPTIONS.map((option) => {
+              const active = mode === option.value;
+              return (
+                <TouchableOpacity
+                  key={option.value}
+                  style={[
+                    styles.themeOption,
+                    {
+                      backgroundColor: active ? colors.primaryLight : colors.background,
+                      borderColor: active ? colors.primary : colors.border,
+                    },
+                  ]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setTheme(option.value);
+                  }}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={option.label}
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text
+                    style={[
+                      styles.themeOptionText,
+                      { color: active ? colors.primary : colors.textSecondary },
+                    ]}
+                  >
+                    {option.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
         {/* 固定账单 */}
@@ -580,16 +618,20 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 20,
   },
-  themeToggle: {
-    width: 44,
-    height: 26,
-    borderRadius: 13,
-    padding: 3,
+  themeOptions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
   },
-  themeDot: {
-    width: 20,
-    height: 20,
+  themeOption: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 9,
     borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+  },
+  themeOptionText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
 });
