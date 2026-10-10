@@ -28,6 +28,7 @@ import {
   insertTransaction,
   listTransactionsBetween,
   searchTransactions,
+  sumTotalsBetween,
 } from '../../src/database/transactions';
 import {
   billDueDateOfMonth,
@@ -49,7 +50,7 @@ import { requestEdit } from '../../src/state/editRequest';
 import { useTheme } from '../../src/context/ThemeContext';
 import { cardShadow } from '../../src/constants/shadows';
 import { showAlert } from '../../src/utils/alert';
-import { monthRange } from '../../src/utils/dateRange';
+import { monthRange, weekRange } from '../../src/utils/dateRange';
 import { groupByDate, type DailyGroup } from '../../src/utils/grouping';
 import type { Transaction, Category, MonthlySummary, Budget, RecurringBill } from '../../src/types';
 
@@ -63,6 +64,13 @@ export default function HomeScreen() {
   });
   const [categories, setCategories] = useState<Category[]>([]);
   const [budget, setBudget] = useState<Budget | null>(null);
+  // 周报：本周与上周的收支合计，周日起止跟随中文习惯（周一为一周开始）
+  const [weekReport, setWeekReport] = useState({
+    expense: 0,
+    income: 0,
+    lastExpense: 0,
+    lastIncome: 0,
+  });
   const [searchText, setSearchText] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<DailyGroup[] | null>(null);
@@ -136,6 +144,17 @@ export default function HomeScreen() {
 
     setGroups(groupByDate(transactions));
     setSummary({ totalExpense, totalIncome, balance: totalIncome - totalExpense });
+
+    // 周报：本周 vs 上周
+    const now = dayjs();
+    const thisWeek = sumTotalsBetween(weekRange(now));
+    const lastWeek = sumTotalsBetween(weekRange(now.subtract(1, 'week')));
+    setWeekReport({
+      expense: thisWeek.expense,
+      income: thisWeek.income,
+      lastExpense: lastWeek.expense,
+      lastIncome: lastWeek.income,
+    });
 
     // 固定账单：查出到期待确认的（已启用、本月未处理、到期日已过）
     setDueBills(getDueBills(dayjs().format('YYYY-MM-DD')));
@@ -325,6 +344,15 @@ export default function HomeScreen() {
     return { count, totalAmount };
   }, [filteredGroups, searchText]);
 
+  const expenseChange =
+    weekReport.lastExpense > 0
+      ? ((weekReport.expense - weekReport.lastExpense) / weekReport.lastExpense) * 100
+      : null;
+  const incomeChange =
+    weekReport.lastIncome > 0
+      ? ((weekReport.income - weekReport.lastIncome) / weekReport.lastIncome) * 100
+      : null;
+
   const renderHeader = useCallback(
     () => (
       <>
@@ -334,6 +362,91 @@ export default function HomeScreen() {
           budget={budget}
           onBudgetPress={() => router.push('/profile')}
         />
+        {/* 本周概览：点击进入统计页看全貌 */}
+        <TouchableOpacity
+          style={[styles.weekCard, { backgroundColor: colors.surface }, !isDark && cardShadow]}
+          onPress={() => router.push('/statistics')}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="本周概览，查看统计"
+        >
+          <View style={styles.weekCardHead}>
+            <Text style={[styles.weekCardTitle, { color: colors.textPrimary }]}>本周概览</Text>
+            <Text style={[styles.weekCardDate, { color: colors.textHint }]}>
+              {dayjs().startOf('week').format('M/D')} - {dayjs().endOf('week').format('M/D')}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.textHint} />
+          </View>
+          <View style={styles.weekCardBody}>
+            <View style={styles.weekCardItem}>
+              <Text style={[styles.weekCardLabel, { color: colors.textHint }]}>支出</Text>
+              <View style={styles.weekCardValueRow}>
+                <Text style={[styles.weekCardValue, { color: colors.expense }]}>
+                  ¥{weekReport.expense.toFixed(2)}
+                </Text>
+                {expenseChange != null && Math.round(expenseChange) !== 0 && (
+                  <View style={styles.weekCardChange}>
+                    <Ionicons
+                      name={expenseChange > 0 ? 'arrow-up' : 'arrow-down'}
+                      size={12}
+                      color={expenseChange > 0 ? colors.expense : colors.income}
+                    />
+                    <Text
+                      style={[
+                        styles.weekCardChangeText,
+                        { color: expenseChange > 0 ? colors.expense : colors.income },
+                      ]}
+                    >
+                      {Math.abs(Math.round(expenseChange))}%
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+            <View style={[styles.weekCardDivider, { backgroundColor: colors.border }]} />
+            <View style={styles.weekCardItem}>
+              <Text style={[styles.weekCardLabel, { color: colors.textHint }]}>收入</Text>
+              <View style={styles.weekCardValueRow}>
+                <Text style={[styles.weekCardValue, { color: colors.income }]}>
+                  ¥{weekReport.income.toFixed(2)}
+                </Text>
+                {incomeChange != null && Math.round(incomeChange) !== 0 && (
+                  <View style={styles.weekCardChange}>
+                    <Ionicons
+                      name={incomeChange > 0 ? 'arrow-up' : 'arrow-down'}
+                      size={12}
+                      color={incomeChange > 0 ? colors.income : colors.expense}
+                    />
+                    <Text
+                      style={[
+                        styles.weekCardChangeText,
+                        { color: incomeChange > 0 ? colors.income : colors.expense },
+                      ]}
+                    >
+                      {Math.abs(Math.round(incomeChange))}%
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+            <View style={[styles.weekCardDivider, { backgroundColor: colors.border }]} />
+            <View style={styles.weekCardItem}>
+              <Text style={[styles.weekCardLabel, { color: colors.textHint }]}>结余</Text>
+              <Text
+                style={[
+                  styles.weekCardValue,
+                  {
+                    color:
+                      weekReport.income - weekReport.expense >= 0 ? colors.income : colors.expense,
+                  },
+                ]}
+              >
+                {weekReport.income - weekReport.expense >= 0 ? '+' : '-'}¥
+                {Math.abs(weekReport.income - weekReport.expense).toFixed(0)}
+              </Text>
+            </View>
+          </View>
+        </TouchableOpacity>
         {searchStats && (
           <View style={[styles.searchStats, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
             <View style={styles.statItem}>
@@ -349,7 +462,7 @@ export default function HomeScreen() {
         )}
       </>
     ),
-    [summary, currentMonth, budget, searchStats, colors, isDark],
+    [summary, currentMonth, budget, weekReport, expenseChange, incomeChange, searchStats, colors, isDark],
   );
 
   const renderItem = useCallback(
@@ -586,6 +699,61 @@ const styles = StyleSheet.create({
   list: {
     // 底部留出悬浮按钮的高度，最后几笔能滚到按钮上方不被遮住
     paddingBottom: 140,
+  },
+  weekCard: {
+    borderRadius: 16,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    padding: 14,
+  },
+  weekCardHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  weekCardTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  weekCardDate: {
+    fontSize: 11,
+    marginLeft: 8,
+    flex: 1,
+  },
+  weekCardBody: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  weekCardItem: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  weekCardLabel: {
+    fontSize: 11,
+    marginBottom: 4,
+  },
+  weekCardValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  weekCardValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  weekCardChange: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 1,
+  },
+  weekCardChangeText: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  weekCardDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 24,
   },
   dateHeader: {
     flexDirection: 'row',

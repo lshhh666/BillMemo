@@ -2,7 +2,7 @@
   "expo": {
     "name": "PureCash",
     "slug": "BillMemo",
-    "version": "1.9.0",
+    "version": "1.9.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -47,7 +47,7 @@
     ],
     "extra": {
       "router": {},
-      "releaseNotes": "深色模式：新增「跟随系统」选项，系统切深色 App 自动跟随\n统计页：新增「本月总结」——总支出/收入/结余一目了然，每个分类显示金额、笔数和占比",
+      "releaseNotes": "首页新增「本周概览」：本周支出/收入/结余 + 较上周涨跌，点卡片直达统计页",
       "eas": {
         "projectId": "920685ee-8520-4961-bd1b-ba989a192f7e"
       }
