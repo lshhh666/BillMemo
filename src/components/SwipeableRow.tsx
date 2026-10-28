@@ -42,8 +42,8 @@ export function SwipeableRow({ children, onDelete, onEdit }: Props) {
           }}
           activeOpacity={0.7}
         >
-          <Ionicons name="trash" size={18} color="#fff" />
-          <Text style={styles.actionText}>删除</Text>
+          <Ionicons name="trash" size={18} color={colors.onExpense} />
+          <Text style={[styles.actionText, { color: colors.onExpense }]}>删除</Text>
         </TouchableOpacity>
       </View>
     );

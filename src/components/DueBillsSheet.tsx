@@ -103,7 +103,7 @@ export function DueBillsSheet({ bills, onConfirm, onSkip, onLater }: Props) {
                       accessibilityRole="button"
                       accessibilityLabel={`确认入账${bill.title}`}
                     >
-                      <Text style={styles.confirmText}>确认入账</Text>
+                      <Text style={[styles.confirmText, { color: isExpense ? colors.onExpense : colors.onPrimary }]}>确认入账</Text>
                     </TouchableOpacity>
                   </View>
                 </View>

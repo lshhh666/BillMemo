@@ -24,7 +24,6 @@ import { listAllTransactions, sumExpenseBetween } from '../../src/database/trans
 import { THEME_MODE_KEY } from '../../src/database/settings';
 import { useTheme } from '../../src/context/ThemeContext';
 import type { ThemeMode } from '../../src/constants/colors';
-import { cardShadow } from '../../src/constants/shadows';
 import { showAlert } from '../../src/utils/alert';
 import { monthRange } from '../../src/utils/dateRange';
 import { saveTextFile } from '../../src/utils/exportFile';
@@ -274,11 +273,11 @@ export default function ProfileScreen() {
       </View>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* 主题切换 */}
-        <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.menuItem}>
             <View style={styles.menuLeft}>
               <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={20} color={colors.textSecondary} />
-              <Text style={[styles.menuText, { color: colors.textPrimary }]}>深色模式</Text>
+              <Text style={[styles.menuText, { color: colors.textPrimary }]}>外观</Text>
             </View>
           </View>
           <View style={styles.themeOptions}>
@@ -290,7 +289,7 @@ export default function ProfileScreen() {
                   style={[
                     styles.themeOption,
                     {
-                      backgroundColor: active ? colors.primaryLight : colors.background,
+                      backgroundColor: active ? colors.primaryLight : colors.surfaceMuted,
                       borderColor: active ? colors.primary : colors.border,
                     },
                   ]}
@@ -318,7 +317,7 @@ export default function ProfileScreen() {
         </View>
 
         {/* 固定账单 */}
-        <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <TouchableOpacity
             style={styles.menuItem}
             onPress={() => router.push('/recurring-bills')}
@@ -335,7 +334,7 @@ export default function ProfileScreen() {
         </View>
 
         {/* 预算设置 */}
-        <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.cardHeader}>
             <Ionicons name="wallet-outline" size={20} color={colors.primary} />
             <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>月度预算</Text>
@@ -369,7 +368,7 @@ export default function ProfileScreen() {
                       backgroundColor: isOverBudget
                         ? colors.expense
                         : budgetUsagePct > 80
-                          ? '#FFA94D'
+                          ? colors.warning
                           : colors.primary,
                     },
                   ]}
@@ -387,7 +386,7 @@ export default function ProfileScreen() {
           <View style={styles.inputRow}>
             <Text style={[styles.inputPrefix, { color: colors.textHint }]}>¥</Text>
             <TextInput
-              style={[styles.input, { backgroundColor: colors.background, color: colors.textPrimary }]}
+              style={[styles.input, { backgroundColor: colors.surfaceMuted, color: colors.textPrimary }]}
               value={budgetAmount}
               onChangeText={setBudgetAmount}
               placeholder="输入月度预算"
@@ -395,13 +394,13 @@ export default function ProfileScreen() {
               keyboardType="decimal-pad"
             />
             <TouchableOpacity style={[styles.saveBtn, { backgroundColor: colors.primary }]} onPress={handleSaveBudget} activeOpacity={0.7}>
-              <Text style={styles.saveBtnText}>保存</Text>
+              <Text style={[styles.saveBtnText, { color: colors.onPrimary }]}>保存</Text>
             </TouchableOpacity>
           </View>
         </View>
 
         {/* 数据管理 */}
-        <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <TouchableOpacity style={styles.menuItem} onPress={handleExportCSV} activeOpacity={0.6}>
             <View style={styles.menuLeft}>
               <Ionicons name="download-outline" size={20} color={colors.textSecondary} />
@@ -434,7 +433,7 @@ export default function ProfileScreen() {
         </View>
 
         {/* 检查更新 */}
-        <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <TouchableOpacity
             style={styles.menuItem}
             onPress={handleCheckUpdate}
@@ -461,7 +460,7 @@ export default function ProfileScreen() {
         </View>
 
         {/* 关于 */}
-        <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.menuItem}>
             <View style={styles.menuLeft}>
               <Ionicons name="information-circle-outline" size={20} color={colors.textSecondary} />
@@ -493,21 +492,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 22,
+    paddingVertical: 16,
   },
   title: {
-    fontSize: 26,
-    fontWeight: '700',
+    fontSize: 24,
+    fontWeight: '600',
   },
   scrollContent: {
     paddingBottom: 40,
   },
   card: {
-    borderRadius: 16,
-    marginHorizontal: 16,
-    marginBottom: 16,
-    padding: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: 22,
+    marginBottom: 8,
+    paddingVertical: 22,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -594,6 +593,8 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   menuLeft: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -602,7 +603,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   menuHint: {
-    fontSize: 14,
+    fontSize: 12,
   },
   menuRight: {
     flexDirection: 'row',

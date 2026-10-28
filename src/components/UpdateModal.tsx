@@ -45,8 +45,8 @@ export function UpdateModal({
         <View style={[styles.card, { backgroundColor: colors.surface }]}>
           {/* 彩色顶条 */}
           <View style={[styles.topBar, { backgroundColor: colors.primary }]}>
-            <Ionicons name="sparkles" size={20} color="#FFF" />
-            <Text style={styles.topBarText}>新版本发布</Text>
+            <Ionicons name="sparkles" size={20} color={colors.onPrimary} />
+            <Text style={[styles.topBarText, { color: colors.onPrimary }]}>新版本发布</Text>
           </View>
 
           <View style={styles.body}>
@@ -72,11 +72,11 @@ export function UpdateModal({
               disabled={downloading}
             >
               {downloading ? (
-                <ActivityIndicator size="small" color="#FFF" />
+                <ActivityIndicator size="small" color={colors.onPrimary} />
               ) : (
                 <>
-                  <Ionicons name="cloud-download-outline" size={18} color="#FFF" />
-                  <Text style={styles.btnText}>下载更新</Text>
+                  <Ionicons name="cloud-download-outline" size={18} color={colors.onPrimary} />
+                  <Text style={[styles.btnText, { color: colors.onPrimary }]}>下载更新</Text>
                 </>
               )}
             </TouchableOpacity>

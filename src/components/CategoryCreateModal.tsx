@@ -136,7 +136,7 @@ export function CategoryCreateModal({ visible, type, onClose, onCreated }: Props
                 onPress={handleSave}
                 activeOpacity={0.8}
               >
-                <Text style={styles.saveText}>保存</Text>
+                <Text style={[styles.saveText, { color: colors.onPrimary }]}>保存</Text>
               </TouchableOpacity>
             </View>
           </SafeAreaView>

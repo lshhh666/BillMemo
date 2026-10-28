@@ -1,9 +1,11 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../src/context/ThemeContext';
 
 export default function TabLayout() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
     <Tabs
@@ -14,21 +16,27 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          paddingBottom: 4,
-          height: 56,
+          paddingTop: 5,
+          paddingBottom: Math.max(insets.bottom, 6),
+          height: 64 + insets.bottom,
+          elevation: 0,
         },
         tabBarLabelStyle: {
           fontSize: 11,
+          lineHeight: 16,
           fontWeight: '500',
         },
+        tabBarItemStyle: { paddingVertical: 0 },
+        tabBarIconStyle: { height: 26 },
+        tabBarLabelPosition: 'below-icon',
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: '首页',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home" size={size} color={color} />
+          tabBarIcon: ({ color }) => (
+            <Ionicons name="home-outline" size={23} color={color} />
           ),
         }}
       />
@@ -36,8 +44,8 @@ export default function TabLayout() {
         name="statistics"
         options={{
           title: '统计',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="pie-chart" size={size} color={color} />
+          tabBarIcon: ({ color }) => (
+            <Ionicons name="stats-chart-outline" size={23} color={color} />
           ),
         }}
       />
@@ -45,8 +53,8 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: '我的',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" size={size} color={color} />
+          tabBarIcon: ({ color }) => (
+            <Ionicons name="person-outline" size={23} color={color} />
           ),
         }}
       />

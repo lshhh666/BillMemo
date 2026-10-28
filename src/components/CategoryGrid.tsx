@@ -81,7 +81,7 @@ export function CategoryGrid({
                 styles.item,
                 isSelected && {
                   backgroundColor:
-                    type === 'expense' ? 'rgba(231,76,60,0.1)' : colors.primaryLight,
+                    type === 'expense' ? colors.expenseLight : colors.primaryLight,
                 },
               ]}
               onPress={() => handleSelect(cat)}
@@ -91,15 +91,14 @@ export function CategoryGrid({
               <View
                 style={[
                   styles.iconWrap,
-                  { backgroundColor: type === 'expense' ? colors.expenseLight : colors.primaryLight },
+                  { backgroundColor: 'transparent' },
                   isSelected && {
-                    borderWidth: 2,
-                    borderColor: accentColor,
+                    backgroundColor: 'transparent',
                   },
                 ]}
               >
                 {iconSource ? (
-                  <Image source={iconSource} style={[styles.catIcon, { tintColor: colors.primary }]} />
+                  <Image source={iconSource} style={[styles.catIcon, { tintColor: isSelected ? accentColor : colors.textSecondary }]} />
                 ) : (
                   <Text style={styles.icon}>{cat.icon}</Text>
                 )}
@@ -154,11 +153,11 @@ export function CategoryGrid({
 const styles = StyleSheet.create({
   container: {
     borderRadius: 12,
-    padding: 16,
+    paddingVertical: 8,
   },
   label: {
-    fontSize: 13,
-    marginBottom: 12,
+    fontSize: 12,
+    marginBottom: 8,
   },
   grid: {
     flexDirection: 'row',
@@ -168,13 +167,13 @@ const styles = StyleSheet.create({
   item: {
     width: `${100 / COLS}%`,
     alignItems: 'center',
-    paddingVertical: 10,
-    borderRadius: 8,
+    paddingVertical: 7,
+    borderRadius: 10,
   },
   iconWrap: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -188,7 +187,7 @@ const styles = StyleSheet.create({
     resizeMode: 'contain',
   },
   name: {
-    fontSize: 11,
+    fontSize: 12,
   },
   addWrap: {
     borderWidth: StyleSheet.hairlineWidth,

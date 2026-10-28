@@ -111,7 +111,7 @@ export async function run(ctx, { appUrl, downloadDir }) {
   await ctx.waitText('选择分类');
   const order = await ctx.evalJs(`(() => {
     const names = ['餐饮','交通','购物','娱乐','居住','医疗','其他'];
-    const label = [...document.querySelectorAll('div')].find(e => e.childElementCount === 0 && e.textContent.trim() === '选择分类');
+    const label = [...document.querySelectorAll('div')].find(e => e.childElementCount === 0 && e.textContent.trim().startsWith('选择分类'));
     return [...document.querySelectorAll('div')]
       .filter(e => e.childElementCount === 0 && names.includes(e.textContent.trim()) && e.getBoundingClientRect().width > 0
         && (label.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING))

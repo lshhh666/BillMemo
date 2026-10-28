@@ -88,12 +88,12 @@ export async function run(ctx, { appUrl }) {
 
   console.log('   深色模式开启后刷新应保持');
   await ctx.clickText('我的');
-  await ctx.waitText('深色模式');
-  await ctx.clickText('深色模式');
+  await ctx.waitText('跟随系统');
+  await ctx.clickLabel('深色');
   await sleep(500);
   const cardBackground = () =>
     ctx.evalJs(`(() => {
-      let el = [...document.querySelectorAll('div')].find(e => e.childElementCount === 0 && e.textContent.trim() === '深色模式');
+      let el = [...document.querySelectorAll('div')].find(e => e.childElementCount === 0 && e.textContent.trim() === '外观');
       for (let i = 0; i < 6 && el; i++) {
         const bg = getComputedStyle(el).backgroundColor;
         if (bg && bg !== 'rgba(0, 0, 0, 0)') return bg;
@@ -102,13 +102,13 @@ export async function run(ctx, { appUrl }) {
       return null;
     })()`);
   const darkBg = await cardBackground();
-  expect(darkBg === 'rgb(30, 30, 30)', `开启深色模式后卡片背景应为 rgb(30, 30, 30)，实际 ${darkBg}`);
+  expect(darkBg === 'rgb(23, 26, 30)', `开启深色模式后卡片背景应为 rgb(23, 26, 30)，实际 ${darkBg}`);
   await ctx.send('Page.reload');
   await sleep(1500);
-  await ctx.waitText('深色模式');
+  await ctx.waitText('跟随系统');
   await sleep(500);
   const bgAfterReload = await cardBackground();
-  expect(bgAfterReload === 'rgb(30, 30, 30)', `刷新后应保持深色，实际 ${bgAfterReload}`);
+  expect(bgAfterReload === 'rgb(23, 26, 30)', `刷新后应保持深色，实际 ${bgAfterReload}`);
   await ctx.shot('smoke-06-dark-after-reload');
 
   console.log('   开发模式点「检查更新」应给出提示');

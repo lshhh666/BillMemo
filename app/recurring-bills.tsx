@@ -193,7 +193,7 @@ export default function RecurringBillsScreen() {
             return (
               <TouchableOpacity
                 key={bill.id}
-                style={[styles.billCard, { backgroundColor: colors.surface }, paused && styles.pausedCard]}
+                style={[styles.billCard, { backgroundColor: colors.surface, borderBottomColor: colors.border }, paused && styles.pausedCard]}
                 onPress={() => openEdit(bill)}
                 activeOpacity={0.7}
                 accessibilityRole="button"
@@ -213,8 +213,8 @@ export default function RecurringBillsScreen() {
                     {paused ? ' · 已暂停' : ''}
                   </Text>
                   {status === 'due' && (
-                    <View style={[styles.statusChip, { backgroundColor: 'rgba(255,149,0,0.12)' }]}>
-                      <Text style={[styles.statusText, { color: '#FF9500' }]}>待记账</Text>
+                    <View style={[styles.statusChip, { backgroundColor: colors.warningLight }]}>
+                      <Text style={[styles.statusText, { color: colors.warning }]}>待记账</Text>
                     </View>
                   )}
                   {status === 'recorded' && (
@@ -252,7 +252,7 @@ export default function RecurringBillsScreen() {
         accessibilityRole="button"
         accessibilityLabel="新建固定账单"
       >
-        <Ionicons name="add" size={30} color="#FFFFFF" />
+        <Ionicons name="add" size={30} color={colors.onPrimary} />
       </TouchableOpacity>
 
       <Modal visible={formVisible} transparent animationType="slide" onRequestClose={() => setFormVisible(false)}>
@@ -283,7 +283,7 @@ export default function RecurringBillsScreen() {
                     activeOpacity={0.7}
                   >
                     <Text
-                      style={[styles.typeText, { color: colors.textSecondary }, recordType === 'expense' && styles.typeTextActive]}
+                      style={[styles.typeText, { color: colors.textSecondary }, recordType === 'expense' && { color: colors.onExpense }]}
                     >
                       支出
                     </Text>
@@ -294,7 +294,7 @@ export default function RecurringBillsScreen() {
                     activeOpacity={0.7}
                   >
                     <Text
-                      style={[styles.typeText, { color: colors.textSecondary }, recordType === 'income' && styles.typeTextActive]}
+                      style={[styles.typeText, { color: colors.textSecondary }, recordType === 'income' && { color: colors.onPrimary }]}
                     >
                       收入
                     </Text>
@@ -337,7 +337,7 @@ export default function RecurringBillsScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`每月${day}日`}
                       >
-                        <Text style={[styles.dayText, { color: selected ? '#FFFFFF' : colors.textSecondary }]}>{day}</Text>
+                        <Text style={[styles.dayText, { color: selected ? (recordType === 'expense' ? colors.onExpense : colors.onPrimary) : colors.textSecondary }]}>{day}</Text>
                       </TouchableOpacity>
                     );
                   })}
@@ -359,7 +359,7 @@ export default function RecurringBillsScreen() {
                     onPress={handleSave}
                     activeOpacity={0.8}
                   >
-                    <Text style={styles.saveText}>保存</Text>
+                    <Text style={[styles.saveText, { color: recordType === 'expense' ? colors.onExpense : colors.onPrimary }]}>保存</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -424,10 +424,10 @@ const styles = StyleSheet.create({
   billCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
-    padding: 14,
-    gap: 12,
-    marginBottom: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 18,
+    gap: 9,
+    marginBottom: 0,
   },
   pausedCard: {
     opacity: 0.5,

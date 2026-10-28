@@ -13,6 +13,7 @@ interface Props {
   amount: string;
   onChange: (value: string) => void;
   type: 'expense' | 'income';
+  section?: 'both' | 'display' | 'keypad';
 }
 
 const KEYS = [
@@ -22,7 +23,7 @@ const KEYS = [
   ['.', '0', BACKSPACE_KEY],
 ];
 
-export function AmountInput({ amount, onChange, type }: Props) {
+export function AmountInput({ amount, onChange, type, section = 'both' }: Props) {
   const { colors } = useTheme();
   const accentColor = type === 'expense' ? colors.expense : colors.income;
 
@@ -45,13 +46,13 @@ export function AmountInput({ amount, onChange, type }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
-      <View style={[styles.display, { borderBottomColor: colors.border }]}>
+      {section !== 'keypad' && <View style={[styles.display, { borderBottomColor: colors.border }]}>
         <Text style={[styles.currency, { color: colors.textHint }]}>¥</Text>
         <Text style={[styles.amount, { color: accentColor }]} numberOfLines={1} adjustsFontSizeToFit>
           {amount}
         </Text>
-      </View>
-      <View style={styles.keypad}>
+      </View>}
+      {section !== 'display' && <View style={styles.keypad}>
         {KEYS.map((row, rowIndex) => (
           <View key={rowIndex} style={styles.row}>
             {row.map((key) => (
@@ -60,6 +61,8 @@ export function AmountInput({ amount, onChange, type }: Props) {
                 style={({ pressed }) => [styles.key, pressed && { backgroundColor: colors.primaryLight }]}
                 onPress={() => handlePress(key)}
                 onLongPress={key === BACKSPACE_KEY ? handleLongPress : undefined}
+                accessibilityRole="button"
+                accessibilityLabel={key === BACKSPACE_KEY ? '退格，长按清空金额' : key}
               >
                 <Text style={[styles.keyText, { color: colors.textPrimary }, key === BACKSPACE_KEY && { color: colors.textHint, fontSize: 18 }]}>
                   {key}
@@ -68,7 +71,7 @@ export function AmountInput({ amount, onChange, type }: Props) {
             ))}
           </View>
         ))}
-      </View>
+      </View>}
     </View>
   );
 }
@@ -81,22 +84,23 @@ const styles = StyleSheet.create({
   display: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    justifyContent: 'center',
-    paddingVertical: 24,
-    paddingHorizontal: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'flex-start',
+    paddingVertical: 14,
+    paddingHorizontal: 0,
   },
   currency: {
-    fontSize: 20,
-    marginRight: 4,
+    fontSize: 25,
+    marginRight: 10,
   },
   amount: {
-    fontSize: 40,
-    fontWeight: '700',
+    fontSize: 44,
+    fontWeight: '500',
+    flexShrink: 1,
+    fontVariant: ['tabular-nums'],
     minWidth: 40,
   },
   keypad: {
-    padding: 12,
+    paddingVertical: 4,
   },
   row: {
     flexDirection: 'row',
@@ -105,13 +109,13 @@ const styles = StyleSheet.create({
   },
   key: {
     flex: 1,
-    aspectRatio: 1 / 0.85,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
   },
   keyText: {
-    fontSize: 24,
-    fontWeight: '500',
+    fontSize: 26,
+    fontWeight: '400',
   },
 });

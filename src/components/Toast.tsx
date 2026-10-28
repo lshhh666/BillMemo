@@ -35,7 +35,7 @@ export function Toast({ message, duration = 1800, actionLabel, onAction }: Props
       pointerEvents={actionLabel ? 'auto' : 'none'}
       style={[
         styles.toast,
-        { backgroundColor: 'rgba(30,30,30,0.92)' },
+        { backgroundColor: colors.textPrimary },
         {
           opacity: anim,
           transform: [
@@ -46,8 +46,8 @@ export function Toast({ message, duration = 1800, actionLabel, onAction }: Props
         },
       ]}
     >
-      <Ionicons name="checkmark-circle" size={18} color={colors.primary} />
-      <Text style={styles.text}>{message}</Text>
+      <Ionicons name="checkmark-circle" size={18} color={colors.surface} />
+      <Text style={[styles.text, { color: colors.surface }]}>{message}</Text>
       {actionLabel && onAction && (
         <TouchableOpacity
           style={styles.action}
@@ -56,7 +56,7 @@ export function Toast({ message, duration = 1800, actionLabel, onAction }: Props
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
         >
-          <Text style={[styles.actionText, { color: colors.primary }]}>{actionLabel}</Text>
+          <Text style={[styles.actionText, { color: colors.surface }]}>{actionLabel}</Text>
         </TouchableOpacity>
       )}
     </Animated.View>

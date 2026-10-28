@@ -5,7 +5,6 @@ import {
   TextInput,
   StyleSheet,
   TouchableOpacity,
-  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FlashList } from '@shopify/flash-list';
@@ -48,14 +47,13 @@ import {
 import { syncAppShortcuts } from '../../src/utils/appShortcuts';
 import { requestEdit } from '../../src/state/editRequest';
 import { useTheme } from '../../src/context/ThemeContext';
-import { cardShadow } from '../../src/constants/shadows';
 import { showAlert } from '../../src/utils/alert';
 import { monthRange, weekRange } from '../../src/utils/dateRange';
 import { groupByDate, type DailyGroup } from '../../src/utils/grouping';
 import type { Transaction, Category, MonthlySummary, Budget, RecurringBill } from '../../src/types';
 
 export default function HomeScreen() {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [groups, setGroups] = useState<DailyGroup[]>([]);
   const [summary, setSummary] = useState<MonthlySummary>({
     totalExpense: 0,
@@ -83,32 +81,6 @@ export default function HomeScreen() {
   // 固定账单到期确认：进入首页时查一次，处理完或「稍后」后不再打扰
   const [dueBills, setDueBills] = useState<RecurringBill[]>([]);
   const [dueDismissed, setDueDismissed] = useState(false);
-
-  // 悬浮按钮在滚动期间隐藏，避免盖住正在看的金额；停止滚动约半秒后浮现
-  const [fabOpacity] = useState(() => new Animated.Value(1));
-  const [fabHidden, setFabHidden] = useState(false);
-  const fabRevealTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const cancelFabReveal = useCallback(() => {
-    if (fabRevealTimer.current) {
-      clearTimeout(fabRevealTimer.current);
-      fabRevealTimer.current = null;
-    }
-  }, []);
-
-  const hideFab = useCallback(() => {
-    cancelFabReveal();
-    setFabHidden(true);
-    Animated.timing(fabOpacity, { toValue: 0, duration: 120, useNativeDriver: true }).start();
-  }, [cancelFabReveal, fabOpacity]);
-
-  const scheduleFabReveal = useCallback(() => {
-    cancelFabReveal();
-    fabRevealTimer.current = setTimeout(() => {
-      setFabHidden(false);
-      Animated.spring(fabOpacity, { toValue: 1, useNativeDriver: true, speed: 20, bounciness: 6 }).start();
-    }, 450);
-  }, [cancelFabReveal, fabOpacity]);
 
   // 每次打开都换 key 重挂载弹层，让它从编辑请求里重新初始化
   const openSheet = useCallback(() => {
@@ -364,7 +336,7 @@ export default function HomeScreen() {
         />
         {/* 本周概览：点击进入统计页看全貌 */}
         <TouchableOpacity
-          style={[styles.weekCard, { backgroundColor: colors.surface }, !isDark && cardShadow]}
+          style={[styles.weekCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={() => router.push('/statistics')}
           activeOpacity={0.7}
           accessibilityRole="button"
@@ -448,7 +420,7 @@ export default function HomeScreen() {
           </View>
         </TouchableOpacity>
         {searchStats && (
-          <View style={[styles.searchStats, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+          <View style={[styles.searchStats, { backgroundColor: colors.surfaceMuted }]}>
             <View style={styles.statItem}>
               <Text style={[styles.statLabel, { color: colors.textHint }]}>找到记录</Text>
               <Text style={[styles.statValue, { color: colors.textPrimary }]}>{searchStats.count} 笔</Text>
@@ -462,14 +434,14 @@ export default function HomeScreen() {
         )}
       </>
     ),
-    [summary, currentMonth, budget, weekReport, expenseChange, incomeChange, searchStats, colors, isDark],
+    [summary, currentMonth, budget, weekReport, expenseChange, incomeChange, searchStats, colors],
   );
 
   const renderItem = useCallback(
     ({ item }: { item: DailyGroup }) => (
       <View>
         <View style={[styles.dateHeader, { backgroundColor: colors.background }]}>
-          <Text style={[styles.dateText, { color: colors.textHint }]}>{item.dayLabel}</Text>
+          <Text style={[styles.dateText, { color: colors.textPrimary }]}>{item.dayLabel}</Text>
           <View style={[styles.dayPill, { backgroundColor: colors.surface }]}>
             <Text style={styles.dayPillText}>
               {item.dayExpense > 0 && (
@@ -511,7 +483,7 @@ export default function HomeScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]} edges={['top']}>
       <View style={[styles.header, { backgroundColor: colors.background }]}>
         {isSearching ? (
-          <View style={[styles.searchBar, { backgroundColor: colors.surface }]}>
+          <View style={[styles.searchBar, { backgroundColor: colors.surfaceMuted }]}>
             <Ionicons name="search" size={18} color={colors.textHint} />
             <TextInput
               style={[styles.searchInput, { color: colors.textPrimary }]}
@@ -560,10 +532,6 @@ export default function HomeScreen() {
         keyExtractor={keyExtractor}
         ListHeaderComponent={renderHeader}
         contentContainerStyle={styles.list}
-        onScrollBeginDrag={hideFab}
-        onMomentumScrollBegin={cancelFabReveal}
-        onScrollEndDrag={scheduleFabReveal}
-        onMomentumScrollEnd={scheduleFabReveal}
         ListEmptyComponent={
           <View style={styles.empty}>
             <View style={[styles.emptyIconWrap, { backgroundColor: colors.primaryLight }]}>
@@ -584,28 +552,27 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="去记一笔"
               >
-                <Text style={styles.emptyBtnText}>去记一笔</Text>
+                <Text style={[styles.emptyBtnText, { color: colors.onPrimary }]}>去记一笔</Text>
               </TouchableOpacity>
             )}
           </View>
         }
       />
 
-      {/* 右下角悬浮的记账按钮：滚动时隐藏让路，停下来再浮现 */}
-      <Animated.View
-        style={[styles.fabWrap, { opacity: fabOpacity, transform: [{ scale: fabOpacity }] }]}
-        pointerEvents={fabHidden ? 'none' : 'auto'}
-      >
+      {/* 独立于滚动列表的操作区，保留原记账通路，不遮挡账单。 */}
+      <View style={[styles.actionBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+        <Text style={[styles.actionHint, { color: colors.textSecondary }]}>本月 {groups.reduce((count, group) => count + group.transactions.length, 0)} 笔账单</Text>
         <TouchableOpacity
-          style={[styles.fab, { backgroundColor: colors.primary }]}
+          style={[styles.addButton, { backgroundColor: colors.primary }]}
           onPress={openSheet}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="记一笔"
         >
-          <Ionicons name="add" size={30} color="#FFFFFF" />
+          <Ionicons name="add" size={20} color={colors.onPrimary} />
+          <Text style={[styles.addButtonText, { color: colors.onPrimary }]}>记一笔</Text>
         </TouchableOpacity>
-      </Animated.View>
+      </View>
 
       <AddRecordSheet
         key={sheetSeq}
@@ -637,8 +604,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 22,
+    paddingVertical: 10,
   },
   headerRow: {
     flexDirection: 'row',
@@ -646,11 +613,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: {
-    fontSize: 26,
-    fontWeight: '700',
+    fontSize: 24,
+    fontWeight: '600',
   },
   searchIcon: {
-    padding: 4,
+    padding: 10,
   },
   searchBar: {
     flexDirection: 'row',
@@ -697,14 +664,14 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
   },
   list: {
-    // 底部留出悬浮按钮的高度，最后几笔能滚到按钮上方不被遮住
-    paddingBottom: 140,
+    paddingBottom: 24,
   },
   weekCard: {
-    borderRadius: 16,
-    marginHorizontal: 16,
-    marginBottom: 12,
-    padding: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: 22,
+    marginBottom: 8,
+    paddingVertical: 13,
   },
   weekCardHead: {
     flexDirection: 'row',
@@ -713,7 +680,7 @@ const styles = StyleSheet.create({
   },
   weekCardTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   weekCardDate: {
     fontSize: 11,
@@ -734,12 +701,14 @@ const styles = StyleSheet.create({
   },
   weekCardValueRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
     alignItems: 'center',
     gap: 4,
   },
   weekCardValue: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '500',
     fontVariant: ['tabular-nums'],
   },
   weekCardChange: {
@@ -759,16 +728,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 22,
+    paddingTop: 17,
+    paddingBottom: 7,
+    flexWrap: 'wrap',
+    gap: 4,
   },
   dateText: {
     fontSize: 13,
     fontWeight: '500',
   },
   dayPill: {
-    borderRadius: 10,
-    paddingHorizontal: 10,
+    paddingHorizontal: 0,
     paddingVertical: 3,
   },
   dayPillText: {
@@ -802,21 +773,25 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
-  fabWrap: {
-    position: 'absolute',
-    right: 20,
-    bottom: 76,
+  actionBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 22,
+    paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 12,
   },
-  fab: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+  actionHint: { fontSize: 12, flexShrink: 1 },
+  addButton: {
+    minWidth: 124,
+    minHeight: 44,
+    flexDirection: 'row',
+    gap: 7,
+    paddingHorizontal: 18,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 5,
   },
+  addButtonText: { fontSize: 14, fontWeight: '600' },
 });

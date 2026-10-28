@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
   Animated,
   PanResponder,
   KeyboardAvoidingView,
+  Keyboard,
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -64,6 +65,17 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
   const [note, setNote] = useState(editRequest?.note ?? '');
   const [date, setDate] = useState(editRequest?.date ?? dayjs().format('YYYY-MM-DD'));
   const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [noteFocused, setNoteFocused] = useState(false);
+  const noteInputRef = useRef<TextInput>(null);
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidHide', () => {
+      // Android Back may dismiss the keyboard without blurring TextInput.
+      // Release focus so the next note tap emits onFocus and hides our keypad again.
+      noteInputRef.current?.blur();
+      setNoteFocused(false);
+    });
+    return () => subscription.remove();
+  }, []);
   const [editingId, setEditingId] = useState<number | null>(editRequest?.id ?? null);
   // 待报销标记（仅支出可用）：报销到账后在统计页一键冲销
   const [reimbursable, setReimbursable] = useState(editRequest?.reimbursable === 1);
@@ -344,7 +356,7 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
         <Animated.View
           style={[
             styles.sheet,
-            { backgroundColor: colors.background, transform: [{ translateY: dragY }] },
+            { backgroundColor: colors.surface, transform: [{ translateY: dragY }] },
           ]}
         >
           <SafeAreaView edges={['bottom']} style={styles.safe}>
@@ -359,7 +371,51 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
                     <Text style={[styles.cancelEdit, { color: colors.primary }]}>取消编辑</Text>
                   </TouchableOpacity>
                 )}
+                <TouchableOpacity onPress={closeSheet} style={[styles.closeButton, { backgroundColor: colors.surfaceMuted }]} accessibilityRole="button" accessibilityLabel="关闭记账面板">
+                  <Ionicons name="close" size={20} color={colors.textSecondary} />
+                </TouchableOpacity>
               </View>
+            </View>
+
+            <View style={styles.amountHeader}>
+              <View style={styles.typeToggle}>
+                <TouchableOpacity
+                  style={[styles.typeBtn, { borderBottomColor: recordType === 'expense' ? colors.expense : 'transparent' }]}
+                  onPress={() => handleTypeChange('expense')}
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={[
+                      styles.typeText,
+                      { color: colors.textSecondary },
+                      recordType === 'expense' && { color: colors.expense },
+                    ]}
+                  >
+                    支出
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.typeBtn, { borderBottomColor: recordType === 'income' ? colors.income : 'transparent' }]}
+                  onPress={() => handleTypeChange('income')}
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={[
+                      styles.typeText,
+                      { color: colors.textSecondary },
+                      recordType === 'income' && { color: colors.income },
+                    ]}
+                  >
+                    收入
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <Pressable style={styles.amountBlock} accessibilityRole="button" accessibilityLabel="输入金额"
+                onPress={() => { noteInputRef.current?.blur(); Keyboard.dismiss(); setNoteFocused(false); }}>
+                <AmountInput amount={amount} onChange={setAmount} type={recordType} section="display" />
+              </Pressable>
+
             </View>
 
             <ScrollView
@@ -378,42 +434,6 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
                 />
               )}
 
-              <View style={[styles.typeToggle, { backgroundColor: colors.surface }]}>
-                <TouchableOpacity
-                  style={[styles.typeBtn, recordType === 'expense' && { backgroundColor: colors.expense }]}
-                  onPress={() => handleTypeChange('expense')}
-                  activeOpacity={0.7}
-                >
-                  <Text
-                    style={[
-                      styles.typeText,
-                      { color: colors.textSecondary },
-                      recordType === 'expense' && styles.typeTextActive,
-                    ]}
-                  >
-                    支出
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.typeBtn, recordType === 'income' && { backgroundColor: colors.income }]}
-                  onPress={() => handleTypeChange('income')}
-                  activeOpacity={0.7}
-                >
-                  <Text
-                    style={[
-                      styles.typeText,
-                      { color: colors.textSecondary },
-                      recordType === 'income' && styles.typeTextActive,
-                    ]}
-                  >
-                    收入
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.amountBlock}>
-                <AmountInput amount={amount} onChange={setAmount} type={recordType} />
-              </View>
 
               <CategoryGrid
                 categories={categories}
@@ -431,7 +451,7 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
                 <TouchableOpacity
                   style={[
                     styles.reimbChip,
-                    { borderColor: reimbursable ? '#FF9500' : colors.border, backgroundColor: reimbursable ? 'rgba(255,149,0,0.10)' : colors.surface },
+                    { borderColor: reimbursable ? colors.warning : colors.border, backgroundColor: reimbursable ? colors.warningLight : colors.surface },
                   ]}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -441,7 +461,7 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
                   accessibilityRole="button"
                   accessibilityLabel={reimbursable ? '取消待报销标记' : '标记为待报销'}
                 >
-                  <Text style={[styles.reimbChipText, { color: reimbursable ? '#FF9500' : colors.textHint }]}>
+                  <Text style={[styles.reimbChipText, { color: reimbursable ? colors.warning : colors.textHint }]}>
                     🧾 待报销{reimbursable ? ' ✓' : ''}
                   </Text>
                 </TouchableOpacity>
@@ -449,9 +469,12 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
 
               <View style={[styles.detailRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 <TextInput
+                  ref={noteInputRef}
                   style={[styles.noteInput, { color: colors.textPrimary }]}
                   value={note}
                   onChangeText={setNote}
+                  onFocus={() => setNoteFocused(true)}
+                  onBlur={() => setNoteFocused(false)}
                   placeholder="备注（选填）"
                   placeholderTextColor={colors.textPlaceholder}
                   maxLength={50}
@@ -475,12 +498,16 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
               </View>
             </ScrollView>
 
+            {!noteFocused && <View style={styles.keypadBlock}>
+              <AmountInput amount={amount} onChange={setAmount} type={recordType} section="keypad" />
+            </View>}
+
             <TouchableOpacity
               style={[styles.saveBtn, { backgroundColor: accentColor }]}
               onPress={handleSave}
               activeOpacity={0.8}
             >
-              <Text style={styles.saveText}>
+              <Text style={[styles.saveText, { color: recordType === 'expense' ? colors.onExpense : colors.onPrimary }]}>
                 {editingTemplateId !== null ? '保存模板' : editingId !== null ? '保存修改' : '保存'}
               </Text>
             </TouchableOpacity>
@@ -521,7 +548,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
   },
   safe: {
-    maxHeight: '92%',
+    maxHeight: '100%',
+    flexShrink: 1,
   },
   grabZone: {
     paddingTop: 8,
@@ -542,14 +570,18 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '600',
+    flex: 1,
   },
+  closeButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginLeft: 12 },
+  keypadBlock: { paddingHorizontal: 20 },
   cancelEdit: {
     fontSize: 14,
     fontWeight: '500',
   },
   body: {
     flexGrow: 0,
+    flexShrink: 1,
   },
   bodyContent: {
     paddingHorizontal: 20,
@@ -557,26 +589,23 @@ const styles = StyleSheet.create({
   },
   typeToggle: {
     flexDirection: 'row',
-    borderRadius: 10,
-    padding: 4,
-    marginBottom: 12,
+    gap: 24,
+    marginBottom: 4,
   },
   typeBtn: {
-    flex: 1,
-    paddingVertical: 9,
+    paddingVertical: 10,
+    minWidth: 44,
     alignItems: 'center',
-    borderRadius: 8,
+    borderBottomWidth: 2,
   },
   typeText: {
     fontSize: 14,
     fontWeight: '600',
   },
-  typeTextActive: {
-    color: '#FFFFFF',
-  },
   amountBlock: {
-    marginBottom: 12,
+    marginBottom: 4,
   },
+  amountHeader: { paddingHorizontal: 20, flexShrink: 0 },
   reimbChip: {
     alignSelf: 'flex-start',
     borderWidth: 1,

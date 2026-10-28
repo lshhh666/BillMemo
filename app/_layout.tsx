@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useUpdates, reloadAsync } from 'expo-updates';
 import dayjs from 'dayjs';
@@ -33,11 +33,28 @@ function DatabaseGate({ children }: { children: ReactNode }) {
 
   if (unsupported) {
     const url = typeof window !== 'undefined' ? window.location.href : '';
+    const localMetro = __DEV__ && typeof window !== 'undefined'
+      && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+      && window.location.port === '8081';
+    const previewUrl = localMetro ? url.replace(':8081', ':8082') : null;
+    const isolated = typeof window !== 'undefined' && window.crossOriginIsolated;
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
         <Text style={{ fontSize: 15, textAlign: 'center', lineHeight: 22 }}>
-          {`当前浏览器缺少运行所需的能力（SharedArrayBuffer）。\n\n请复制地址 ${url}，用 Chrome 或 Edge 打开。`}
+          {previewUrl
+            ? '请通过 Web 预览入口打开应用。\n\n8081 是开发服务器；8082 的预览代理提供本地数据库所需的跨域隔离响应头。'
+            : !isolated
+              ? '当前页面未启用数据库所需的跨域隔离。请使用配置了 COOP / COEP 响应头的预览入口，并通过 localhost 或 HTTPS 访问。'
+              : '当前浏览器不支持本地数据库所需的 SharedArrayBuffer，请使用最新的 Chrome 或 Edge 打开。'}
         </Text>
+        {previewUrl && <TouchableOpacity
+          onPress={() => { void Linking.openURL(previewUrl); }}
+          accessibilityRole="link"
+          accessibilityLabel="打开正确的 Web 预览入口"
+          style={{ marginTop: 24, borderRadius: 10, backgroundColor: '#078450', paddingHorizontal: 20, paddingVertical: 14 }}
+        >
+          <Text style={{ color: '#FFFFFF', fontSize: 15 }}>打开 {previewUrl}</Text>
+        </TouchableOpacity>}
       </View>
     );
   }

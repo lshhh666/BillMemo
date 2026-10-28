@@ -74,7 +74,7 @@ export function DatePickerModal({ visible, value, onClose, onSelect }: Props) {
                   style={[
                     styles.chipText,
                     { color: colors.textSecondary },
-                    value === chip.date && styles.chipTextActive,
+                    value === chip.date && { color: colors.onPrimary },
                   ]}
                 >
                   {chip.label}
@@ -142,7 +142,7 @@ export function DatePickerModal({ visible, value, onClose, onSelect }: Props) {
                         styles.dayText,
                         { color: colors.textPrimary },
                         isFuture && { color: colors.textPlaceholder },
-                        isSelected && styles.dayTextActive,
+                        isSelected && { color: colors.onPrimary },
                       ]}
                     >
                       {Number(cell.slice(8))}

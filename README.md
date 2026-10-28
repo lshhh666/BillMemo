@@ -8,6 +8,8 @@
 
 极简的个人记账应用：记一笔、按月看账单、分类统计、月度预算、深色模式，数据完全存在本地。
 
+当前主题改版的界面变化、功能保留范围和验证记录见 [主题改版说明](docs/theme-refresh.md)。Web 预览使用 `http://localhost:8082`；额外功能回归可运行 `node scripts/e2e/theme-parity.mjs`。
+
 - 技术栈：Expo SDK 54 · React Native 0.81 · expo-router · expo-sqlite · TypeScript
 - 平台：iOS / Android 为主；Web 仅作开发预览
 

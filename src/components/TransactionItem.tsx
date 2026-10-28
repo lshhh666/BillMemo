@@ -21,26 +21,26 @@ export const TransactionItem = memo(function TransactionItem({
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-      <View style={[styles.iconWrap, { backgroundColor: isExpense ? colors.expenseLight : colors.primaryLight }]}>
+      <View style={[styles.iconWrap, { backgroundColor: isExpense ? colors.surfaceMuted : colors.primaryLight }]}>
         {iconSource ? (
-          <Image source={iconSource} style={[styles.catIcon, { tintColor: colors.primary }]} />
+          <Image source={iconSource} style={[styles.catIcon, { tintColor: isExpense ? colors.textSecondary : colors.income }]} />
         ) : (
           <Text style={styles.icon}>{cat?.icon ?? '📌'}</Text>
         )}
       </View>
       <View style={styles.info}>
-        <Text style={[styles.category, { color: colors.textPrimary }]}>{transaction.category_name}</Text>
+        <Text style={[styles.category, { color: colors.textPrimary }]} numberOfLines={1}>{transaction.category_name}</Text>
         {(transaction.reimbursable === 1 || transaction.reimbursable === 2) && (
           <View
             style={[
               styles.badge,
-              { backgroundColor: transaction.reimbursable === 1 ? 'rgba(255,149,0,0.14)' : colors.primaryLight },
+              { backgroundColor: transaction.reimbursable === 1 ? colors.warningLight : colors.primaryLight },
             ]}
           >
             <Text
               style={[
                 styles.badgeText,
-                { color: transaction.reimbursable === 1 ? '#FF9500' : colors.income },
+                { color: transaction.reimbursable === 1 ? colors.warning : colors.income },
               ]}
             >
               {transaction.reimbursable === 1 ? '待报销' : '已报销'}
@@ -76,12 +76,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 22,
+    minHeight: 74,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   iconWrap: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -96,6 +98,7 @@ const styles = StyleSheet.create({
   },
   info: {
     flex: 1,
+    minWidth: 0,
   },
   category: {
     fontSize: 15,
@@ -120,7 +123,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   amount: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },

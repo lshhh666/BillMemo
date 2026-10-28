@@ -24,7 +24,6 @@ import {
   type MonthlyTotals,
 } from '../../src/database/transactions';
 import { useTheme } from '../../src/context/ThemeContext';
-import { cardShadow } from '../../src/constants/shadows';
 import { showAlert } from '../../src/utils/alert';
 import { monthRange, weekComparisonAnchor, weekRange } from '../../src/utils/dateRange';
 import type { Transaction } from '../../src/types';
@@ -43,7 +42,7 @@ interface WeekCompareItem {
 }
 
 export default function StatisticsScreen() {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const [currentMonth, setCurrentMonth] = useState(dayjs());
   const [totalExpense, setTotalExpense] = useState(0);
@@ -213,13 +212,13 @@ export default function StatisticsScreen() {
 
         {/* 收支总览 */}
         <View style={styles.summaryRow}>
-          <View style={[styles.summaryItem, { backgroundColor: 'rgba(231,76,60,0.1)' }]}>
+          <View style={[styles.summaryItem, { backgroundColor: colors.surfaceMuted }]}>
             <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>支出</Text>
             <Text style={[styles.summaryValue, { color: colors.expense }]}>
               ¥{totalExpense.toFixed(2)}
             </Text>
           </View>
-          <View style={[styles.summaryItem, { backgroundColor: colors.primaryLight }]}>
+          <View style={[styles.summaryItem, { backgroundColor: colors.surfaceMuted }]}>
             <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>收入</Text>
             <Text style={[styles.summaryValue, { color: colors.income }]}>
               ¥{totalIncome.toFixed(2)}
@@ -228,7 +227,7 @@ export default function StatisticsScreen() {
         </View>
 
         {/* 月度报告 */}
-        <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>月度报告</Text>
 
           <View style={styles.momRow}>
@@ -316,11 +315,11 @@ export default function StatisticsScreen() {
 
         {/* 报销与垫付 */}
         {(pendingList.length > 0 || reimbursedList.length > 0) && (
-          <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={styles.pendHeader}>
-              <Text style={[styles.cardTitle, { color: colors.textPrimary, marginBottom: 0 }]}>🧾 报销与垫付</Text>
+              <Text style={[styles.cardTitle, { color: colors.textPrimary, marginBottom: 0 }]}>报销与垫付</Text>
               {pendingList.length > 0 ? (
-                <Text style={[styles.pendTotal, { color: '#FF9500' }]}>
+                <Text style={[styles.pendTotal, { color: colors.warning }]}>
                   待报销 {pendingList.length} 笔 · ¥{pendingTotal.toFixed(2)}
                 </Text>
               ) : (
@@ -398,7 +397,7 @@ export default function StatisticsScreen() {
         )}
 
         {/* 分类饼图 */}
-        <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>支出分类分布</Text>
           <PieChart data={categoryStats} size={Math.min(width - 80, 240)} />
           {/* 图例 */}
@@ -415,7 +414,7 @@ export default function StatisticsScreen() {
         </View>
 
         {/* 分类周趋势 */}
-        <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>分类周趋势</Text>
           <Text style={[styles.weekRange, { color: colors.textHint }]}>
             {weekAnchor.startOf('week').format('M/D')} - {weekAnchor.endOf('week').format('M/D')} vs{' '}
@@ -479,8 +478,8 @@ export default function StatisticsScreen() {
         </View>
 
         {/* 本月总结 */}
-        <View style={[styles.card, { backgroundColor: colors.surface }, !isDark && cardShadow]}>
-          <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>📊 本月总结</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>本月总结</Text>
           <View style={[styles.monthSummaryHeader, { borderBottomColor: colors.border }]}>
             <View style={styles.monthSummaryItem}>
               <Text style={[styles.monthSummaryLabel, { color: colors.textHint }]}>总支出</Text>
@@ -545,12 +544,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 22,
+    paddingVertical: 16,
   },
   title: {
-    fontSize: 26,
-    fontWeight: '700',
+    fontSize: 24,
+    fontWeight: '600',
   },
   scrollContent: {
     paddingBottom: 40,
@@ -592,15 +591,15 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   summaryValue: {
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 24,
+    fontWeight: '500',
     fontVariant: ['tabular-nums'],
   },
   card: {
-    borderRadius: 16,
-    marginHorizontal: 16,
-    marginBottom: 16,
-    padding: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: 22,
+    marginBottom: 8,
+    paddingVertical: 22,
   },
   cardTitle: {
     fontSize: 15,
@@ -666,6 +665,8 @@ const styles = StyleSheet.create({
   },
   pendHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 4,
@@ -774,7 +775,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   weekAmt: {
-    width: 70,
+    width: '23%',
     marginRight: 4,
   },
   weekVal: {
@@ -873,8 +874,8 @@ const styles = StyleSheet.create({
   },
   rankRight: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
+    minWidth: 0,
+    gap: 6,
   },
   rankValue: {
     fontSize: 14,
@@ -883,7 +884,7 @@ const styles = StyleSheet.create({
     minWidth: 80,
   },
   rankBarWrap: {
-    flex: 1,
+    width: '100%',
     height: 5,
     borderRadius: 3,
     overflow: 'hidden',

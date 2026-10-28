@@ -13,156 +13,71 @@ interface Props {
 }
 
 export function SummaryCard({ summary, month, budget, onBudgetPress }: Props) {
-  const { colors, isDark } = useTheme();
-  // 记账后数字平滑滚到新值，而不是瞬间跳变
+  const { colors } = useTheme();
   const expenseText = useCountUp(summary.totalExpense);
   const incomeText = useCountUp(summary.totalIncome);
   const balanceText = useCountUp(summary.balance);
   const budgetAmount = budget?.amount ?? 0;
   const remaining = budgetAmount - summary.totalExpense;
   const overBudget = budgetAmount > 0 && remaining < 0;
-  const usagePct =
-    budgetAmount > 0 ? Math.min((summary.totalExpense / budgetAmount) * 100, 100) : 0;
+  const usagePct = budgetAmount > 0 ? Math.min((summary.totalExpense / budgetAmount) * 100, 100) : 0;
 
   return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: colors.primary },
-        !isDark && styles.containerShadow,
-      ]}
-    >
-      <Text style={styles.month}>{month}支出</Text>
-      <Text style={styles.expenseValue} adjustsFontSizeToFit numberOfLines={1}>
-        ¥{expenseText}
+    <View style={styles.container}>
+      <View style={styles.labelRow}>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>本月支出</Text>
+        <Text style={[styles.month, { color: colors.textHint }]}>{month}</Text>
+      </View>
+      <Text style={[styles.expenseValue, { color: colors.textPrimary }]} adjustsFontSizeToFit numberOfLines={1}>
+        <Text style={styles.currency}>¥ </Text>{expenseText}
       </Text>
       <View style={styles.secondaryRow}>
-        <Text style={styles.secondaryText}>收入 ¥{incomeText}</Text>
-        <Text style={styles.secondaryText}>结余 ¥{balanceText}</Text>
+        <View style={styles.secondaryItem}>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>收入</Text>
+          <Text style={[styles.secondaryValue, { color: colors.income }]} numberOfLines={1} adjustsFontSizeToFit>¥{incomeText}</Text>
+        </View>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <View style={styles.secondaryItem}>
+          <Text style={[styles.label, { color: colors.textSecondary }]}>结余</Text>
+          <Text style={[styles.secondaryValue, { color: summary.balance < 0 ? colors.expense : colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>¥{balanceText}</Text>
+        </View>
       </View>
-
       <TouchableOpacity
-        style={styles.budgetRow}
+        style={[styles.budgetRow, { backgroundColor: colors.surfaceMuted }]}
         onPress={onBudgetPress}
-        activeOpacity={onBudgetPress ? 0.7 : 1}
+        activeOpacity={0.7}
         disabled={!onBudgetPress}
+        accessibilityRole="button"
+        accessibilityLabel={budgetAmount > 0 ? `月度预算，${overBudget ? '已超支' : '剩余'}${Math.abs(remaining).toFixed(2)}元，调整预算` : '未设置月度预算，去设置'}
       >
-        {budgetAmount > 0 ? (
-          <View>
-            <View style={styles.budgetHeader}>
-              <Text style={styles.budgetLabel}>本月剩余</Text>
-              <Text
-                style={[styles.budgetRemaining, overBudget && { color: '#FFE08A' }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {overBudget
-                  ? `已超支 ¥${Math.abs(remaining).toFixed(2)}`
-                  : `¥${remaining.toFixed(2)}`}
-              </Text>
-            </View>
-            <View style={styles.budgetTrack}>
-              <View
-                style={[
-                  styles.budgetFill,
-                  { width: `${usagePct}%`, backgroundColor: overBudget ? '#FFE08A' : '#FFFFFF' },
-                ]}
-              />
-            </View>
-          </View>
-        ) : (
-          <View style={styles.budgetEmpty}>
-            <Text style={styles.budgetEmptyText}>未设置月度预算</Text>
-            <Text style={styles.budgetEmptyAction}>去设置</Text>
-            <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.8)" />
-          </View>
-        )}
+        <Ionicons name="wallet-outline" size={16} color={colors.textSecondary} />
+        <Text style={[styles.budgetLabel, { color: colors.textSecondary }]}>{budgetAmount > 0 ? (overBudget ? '已超支' : '预算还剩') : '未设置月度预算'}</Text>
+        <Text style={[styles.budgetValue, { color: overBudget ? colors.expense : colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
+          {budgetAmount > 0 ? `¥${Math.abs(remaining).toFixed(2)}` : '去设置'}
+        </Text>
+        {budgetAmount > 0 && <View style={[styles.budgetTrack, { backgroundColor: colors.border }]}>
+          <View style={[styles.budgetFill, { width: `${usagePct}%`, backgroundColor: overBudget ? colors.expense : colors.primary }]} />
+        </View>}
+        <Ionicons name="chevron-forward" size={13} color={colors.textHint} />
       </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    margin: 16,
-    borderRadius: 16,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-  },
-  containerShadow: {
-    shadowColor: '#000000',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
-  },
-  month: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.75)',
-    marginBottom: 8,
-  },
-  expenseValue: {
-    fontSize: 30,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontVariant: ['tabular-nums'],
-  },
-  secondaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
-  secondaryText: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.85)',
-    fontVariant: ['tabular-nums'],
-  },
-  budgetRow: {
-    marginTop: 16,
-    paddingTop: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.2)',
-  },
-  budgetHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 8,
-  },
-  budgetLabel: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.8)',
-  },
-  budgetRemaining: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontVariant: ['tabular-nums'],
-  },
-  budgetTrack: {
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-    overflow: 'hidden',
-  },
-  budgetFill: {
-    height: 5,
-    borderRadius: 2.5,
-  },
-  budgetEmpty: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  budgetEmptyText: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.8)',
-  },
-  budgetEmptyAction: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
+  container: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 18 },
+  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  label: { fontSize: 12 },
+  month: { fontSize: 12 },
+  expenseValue: { fontSize: 48, lineHeight: 64, fontWeight: '500', letterSpacing: -1.8, fontVariant: ['tabular-nums'], marginTop: 4, marginBottom: 8 },
+  currency: { fontSize: 25, letterSpacing: 0 },
+  secondaryRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  secondaryItem: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  secondaryValue: { flexShrink: 1, fontSize: 14, fontWeight: '500', fontVariant: ['tabular-nums'] },
+  divider: { height: 14, width: StyleSheet.hairlineWidth },
+  budgetRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 18, minHeight: 44, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 10 },
+  budgetLabel: { fontSize: 12 },
+  budgetValue: { flex: 1, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  budgetTrack: { height: 4, width: 36, borderRadius: 2, overflow: 'hidden' },
+  budgetFill: { height: 4, borderRadius: 2 },
 });
