@@ -2,6 +2,8 @@
 
 2026-10-28，开发分支 `codex/theme-refresh`。
 
+1.9.2 已按用户授权发布到 preview / production（Android、iOS），详情见 [OTA 发布记录](releases/1.9.2.md)。
+
 本次在原有 React Native 页面和业务组件上调整样式，没有用 HTML 原型替换应用。数据库、业务查询、备份格式、统计口径、主题持久化、桌面快捷菜单和更新流程保持原实现。
 
 ## 外观变化
