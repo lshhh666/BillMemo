@@ -48,7 +48,7 @@ import { syncAppShortcuts } from '../../src/utils/appShortcuts';
 import { requestEdit } from '../../src/state/editRequest';
 import { useTheme } from '../../src/context/ThemeContext';
 import { showAlert } from '../../src/utils/alert';
-import { monthRange, weekRange } from '../../src/utils/dateRange';
+import { monthRange, weekComparisonAnchor, weekRange } from '../../src/utils/dateRange';
 import { groupByDate, type DailyGroup } from '../../src/utils/grouping';
 import type { Transaction, Category, MonthlySummary, Budget, RecurringBill } from '../../src/types';
 
@@ -95,13 +95,35 @@ export default function HomeScreen() {
     setToast(undoId != null ? { message, undoId } : { message });
     toastTimer.current = setTimeout(() => setToast(null), undoId != null ? 5200 : 2000);
   }, []);
-  const currentMonth = dayjs().format('YYYY年M月');
+  const [selectedMonth, setSelectedMonth] = useState(dayjs());
+  const isCurrentMonth = selectedMonth.isSame(dayjs(), 'month');
+  const monthDisplay = selectedMonth.format('YYYY年M月');
+
+  const prevMonth = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedMonth((prev) => prev.subtract(1, 'month'));
+  }, []);
+
+  const nextMonth = useCallback(() => {
+    setSelectedMonth((prev) => {
+      if (prev.isBefore(dayjs(), 'month')) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        return prev.add(1, 'month');
+      }
+      return prev;
+    });
+  }, []);
+
+  const resetToCurrentMonth = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedMonth(dayjs());
+  }, []);
 
   const loadData = useCallback(() => {
     setCategories(listCategories());
-    setBudget(getBudget(dayjs().format('YYYY-MM')));
+    setBudget(getBudget(selectedMonth.format('YYYY-MM')));
 
-    const transactions = listTransactionsBetween(monthRange());
+    const transactions = listTransactionsBetween(monthRange(selectedMonth));
 
     let totalExpense = 0;
     let totalIncome = 0;
@@ -117,10 +139,10 @@ export default function HomeScreen() {
     setGroups(groupByDate(transactions));
     setSummary({ totalExpense, totalIncome, balance: totalIncome - totalExpense });
 
-    // 周报：本周 vs 上周
-    const now = dayjs();
-    const thisWeek = sumTotalsBetween(weekRange(now));
-    const lastWeek = sumTotalsBetween(weekRange(now.subtract(1, 'week')));
+    // 周报：查看当月时比较本周 vs 上周；查看历史月份时以该月最后一天所在的周为基准
+    const anchor = weekComparisonAnchor(selectedMonth);
+    const thisWeek = sumTotalsBetween(weekRange(anchor));
+    const lastWeek = sumTotalsBetween(weekRange(anchor.subtract(1, 'week')));
     setWeekReport({
       expense: thisWeek.expense,
       income: thisWeek.income,
@@ -133,7 +155,7 @@ export default function HomeScreen() {
 
     // 数据变了，桌面图标的快捷记账菜单也跟着刷新
     syncAppShortcuts(buildQuickItems());
-  }, []);
+  }, [selectedMonth]);
 
   useFocusEffect(
     useCallback(() => {
@@ -325,14 +347,20 @@ export default function HomeScreen() {
       ? ((weekReport.income - weekReport.lastIncome) / weekReport.lastIncome) * 100
       : null;
 
+  const weekAnchor = weekComparisonAnchor(selectedMonth);
+
   const renderHeader = useCallback(
     () => (
       <>
         <SummaryCard
           summary={summary}
-          month={currentMonth}
+          month={monthDisplay}
           budget={budget}
           onBudgetPress={() => router.push('/profile')}
+          isCurrentMonth={isCurrentMonth}
+          onPrevMonth={prevMonth}
+          onNextMonth={nextMonth}
+          onResetMonth={resetToCurrentMonth}
         />
         {/* 本周概览：点击进入统计页看全貌 */}
         <TouchableOpacity
@@ -340,12 +368,14 @@ export default function HomeScreen() {
           onPress={() => router.push('/statistics')}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="本周概览，查看统计"
+          accessibilityLabel={isCurrentMonth ? '本周概览，查看统计' : `${selectedMonth.format('M月')}末周概览，查看统计`}
         >
           <View style={styles.weekCardHead}>
-            <Text style={[styles.weekCardTitle, { color: colors.textPrimary }]}>本周概览</Text>
+            <Text style={[styles.weekCardTitle, { color: colors.textPrimary }]}>
+              {isCurrentMonth ? '本周概览' : `${selectedMonth.format('M月')}末周概览`}
+            </Text>
             <Text style={[styles.weekCardDate, { color: colors.textHint }]}>
-              {dayjs().startOf('week').format('M/D')} - {dayjs().endOf('week').format('M/D')}
+              {weekAnchor.startOf('week').format('M/D')} - {weekAnchor.endOf('week').format('M/D')}
             </Text>
             <Ionicons name="chevron-forward" size={16} color={colors.textHint} />
           </View>
@@ -434,7 +464,22 @@ export default function HomeScreen() {
         )}
       </>
     ),
-    [summary, currentMonth, budget, weekReport, expenseChange, incomeChange, searchStats, colors],
+    [
+      summary,
+      monthDisplay,
+      budget,
+      weekReport,
+      expenseChange,
+      incomeChange,
+      searchStats,
+      colors,
+      isCurrentMonth,
+      prevMonth,
+      nextMonth,
+      resetToCurrentMonth,
+      selectedMonth,
+      weekAnchor,
+    ],
   );
 
   const renderItem = useCallback(
@@ -542,7 +587,11 @@ export default function HomeScreen() {
               />
             </View>
             <Text style={[styles.emptyText, { color: colors.textHint }]}>
-              {searchText ? '没有找到匹配的记录' : '还没有账单记录'}
+              {searchText
+                ? '没有找到匹配的记录'
+                : isCurrentMonth
+                  ? '还没有账单记录'
+                  : `${selectedMonth.format('M月')}暂无账单记录`}
             </Text>
             {!searchText && (
               <TouchableOpacity
@@ -561,7 +610,10 @@ export default function HomeScreen() {
 
       {/* 独立于滚动列表的操作区，保留原记账通路，不遮挡账单。 */}
       <View style={[styles.actionBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-        <Text style={[styles.actionHint, { color: colors.textSecondary }]}>本月 {groups.reduce((count, group) => count + group.transactions.length, 0)} 笔账单</Text>
+        <Text style={[styles.actionHint, { color: colors.textSecondary }]}>
+          {isCurrentMonth ? '本月' : selectedMonth.format('M月')}{' '}
+          {groups.reduce((count, group) => count + group.transactions.length, 0)} 笔账单
+        </Text>
         <TouchableOpacity
           style={[styles.addButton, { backgroundColor: colors.primary }]}
           onPress={openSheet}
