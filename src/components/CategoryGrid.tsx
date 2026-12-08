@@ -23,6 +23,8 @@ interface Props {
   onCategoriesChanged?: () => void;
   /** 新建分类成功后回调名称，调用方用它自动选中新分类 */
   onCategoryCreated?: (name: string) => void;
+  /** Item position within this component, for revealing a newly created category. */
+  onCategoryLayout?: (name: string, y: number) => void;
 }
 
 const COLS = 5;
@@ -34,9 +36,11 @@ export function CategoryGrid({
   type,
   onCategoriesChanged,
   onCategoryCreated,
+  onCategoryLayout,
 }: Props) {
   const { colors } = useTheme();
   const [createVisible, setCreateVisible] = useState(false);
+  const [gridY, setGridY] = useState(0);
   const accentColor = type === 'expense' ? colors.expense : colors.income;
 
   const handleSelect = useCallback(
@@ -70,13 +74,17 @@ export function CategoryGrid({
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
       <Text style={[styles.label, { color: colors.textHint }]}>选择分类（长按自定义分类可删除）</Text>
-      <View style={styles.grid}>
+      <View style={styles.grid} onLayout={(event) => setGridY(event.nativeEvent.layout.y)}>
         {categories.map((cat) => {
           const isSelected = selected === cat.name;
           const iconSource = categoryIconSource(cat.icon_key ?? cat.name);
           return (
             <TouchableOpacity
               key={cat.id}
+              accessibilityRole="button"
+              accessibilityLabel={`分类 ${cat.name}`}
+              accessibilityState={{ selected: isSelected }}
+              onLayout={(event) => onCategoryLayout?.(cat.name, gridY + event.nativeEvent.layout.y)}
               style={[
                 styles.item,
                 isSelected && {

@@ -14,6 +14,7 @@ interface Props {
   onChange: (value: string) => void;
   type: 'expense' | 'income';
   section?: 'both' | 'display' | 'keypad';
+  compact?: boolean;
 }
 
 const KEYS = [
@@ -23,7 +24,7 @@ const KEYS = [
   ['.', '0', BACKSPACE_KEY],
 ];
 
-export function AmountInput({ amount, onChange, type, section = 'both' }: Props) {
+export function AmountInput({ amount, onChange, type, section = 'both', compact = false }: Props) {
   const { colors } = useTheme();
   const accentColor = type === 'expense' ? colors.expense : colors.income;
 
@@ -46,9 +47,9 @@ export function AmountInput({ amount, onChange, type, section = 'both' }: Props)
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
-      {section !== 'keypad' && <View style={[styles.display, { borderBottomColor: colors.border }]}>
+      {section !== 'keypad' && <View style={[styles.display, compact && styles.compactDisplay, { borderBottomColor: colors.border }]}>
         <Text style={[styles.currency, { color: colors.textHint }]}>¥</Text>
-        <Text style={[styles.amount, { color: accentColor }]} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={[styles.amount, compact && styles.compactAmount, { color: accentColor }]} numberOfLines={1} adjustsFontSizeToFit>
           {amount}
         </Text>
       </View>}
@@ -88,6 +89,8 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 0,
   },
+  compactDisplay: { paddingVertical: 6 },
+  compactAmount: { fontSize: 34 },
   currency: {
     fontSize: 25,
     marginRight: 10,

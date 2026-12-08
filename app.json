@@ -2,7 +2,7 @@
   "expo": {
     "name": "PureCash",
     "slug": "BillMemo",
-    "version": "1.9.3",
+    "version": "1.9.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -47,7 +47,7 @@
     ],
     "extra": {
       "router": {},
-      "releaseNotes": "首页新增月份切换：支持翻看历史月份账单流水、分类及备注明细，一键回到当月",
+      "releaseNotes": "修复分类较多时记账面板无法上下滑动的问题\n新增分类后自动滚动到新分类并选中\n优化小屏分类显示，保留完整数字键盘和保存入口",
       "eas": {
         "projectId": "920685ee-8520-4961-bd1b-ba989a192f7e"
       }

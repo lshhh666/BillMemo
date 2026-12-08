@@ -13,6 +13,7 @@ import {
   KeyboardAvoidingView,
   Keyboard,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -55,6 +56,7 @@ interface Props {
 /** 底部弹出的记账层：首页中央 "+" 新建，点记录或滑动"编辑"进入编辑模式 */
 export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
   const { colors } = useTheme();
+  const compact = useWindowDimensions().height < 700;
   // 编辑请求在挂载时取一次；父组件每次打开都会用不同 key 重挂载本组件
   const [editRequest] = useState(() => takeEditRequest());
   const [recordType, setRecordType] = useState<TransactionType>(editRequest?.type ?? 'expense');
@@ -67,6 +69,17 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [noteFocused, setNoteFocused] = useState(false);
   const noteInputRef = useRef<TextInput>(null);
+  const categoryScrollRef = useRef<ScrollView>(null);
+  const categorySectionY = useRef(0);
+  const pendingCategory = useRef<string | null>(null);
+  const pendingCategoryY = useRef<number | null>(null);
+  const revealCreatedCategory = useCallback(() => {
+    if (pendingCategoryY.current === null) return;
+    const y = pendingCategoryY.current;
+    pendingCategoryY.current = null;
+    pendingCategory.current = null;
+    requestAnimationFrame(() => categoryScrollRef.current?.scrollTo({ y, animated: true }));
+  }, []);
   useEffect(() => {
     const subscription = Keyboard.addListener('keyboardDidHide', () => {
       // Android Back may dismiss the keyboard without blurring TextInput.
@@ -356,6 +369,7 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
         <Animated.View
           style={[
             styles.sheet,
+            compact && styles.compactSheet,
             { backgroundColor: colors.surface, transform: [{ translateY: dragY }] },
           ]}
         >
@@ -413,12 +427,16 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
 
               <Pressable style={styles.amountBlock} accessibilityRole="button" accessibilityLabel="输入金额"
                 onPress={() => { noteInputRef.current?.blur(); Keyboard.dismiss(); setNoteFocused(false); }}>
-                <AmountInput amount={amount} onChange={setAmount} type={recordType} section="display" />
+                <AmountInput amount={amount} onChange={setAmount} type={recordType} section="display" compact={compact} />
               </Pressable>
 
             </View>
 
             <ScrollView
+              ref={categoryScrollRef}
+              testID="record-category-scroll"
+              nestedScrollEnabled
+              onContentSizeChange={revealCreatedCategory}
               style={styles.body}
               contentContainerStyle={styles.bodyContent}
               keyboardShouldPersistTaps="handled"
@@ -435,7 +453,13 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
               )}
 
 
+              <View onLayout={(event) => { categorySectionY.current = event.nativeEvent.layout.y; }}>
               <CategoryGrid
+                onCategoryLayout={(name, y) => {
+                  if (pendingCategory.current !== name) return;
+                  pendingCategoryY.current = Math.max(0, categorySectionY.current + y - 8);
+                  revealCreatedCategory();
+                }}
                 categories={categories}
                 selected={currentCategory}
                 onSelect={(cat: Category) => {
@@ -444,8 +468,12 @@ export function AddRecordSheet({ visible, onClose, onSaved }: Props) {
                 }}
                 type={recordType}
                 onCategoriesChanged={() => setCategoriesSeq((seq) => seq + 1)}
-                onCategoryCreated={(name) => setSelectedCategory(name)}
+                onCategoryCreated={(name) => {
+                  pendingCategory.current = name;
+                  setSelectedCategory(name);
+                }}
               />
+              </View>
 
               {recordType === 'expense' && (
                 <TouchableOpacity
@@ -543,13 +571,14 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 480,
     alignSelf: 'center',
-    maxHeight: '92%',
+    height: '92%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
   },
+  compactSheet: { height: '96%' },
   safe: {
-    maxHeight: '100%',
-    flexShrink: 1,
+    flex: 1,
+    minHeight: 0,
   },
   grabZone: {
     paddingTop: 8,
@@ -574,14 +603,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   closeButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginLeft: 12 },
-  keypadBlock: { paddingHorizontal: 20 },
+  keypadBlock: { paddingHorizontal: 20, flexShrink: 0 },
   cancelEdit: {
     fontSize: 14,
     fontWeight: '500',
   },
   body: {
-    flexGrow: 0,
-    flexShrink: 1,
+    flex: 1,
+    minHeight: 0,
   },
   bodyContent: {
     paddingHorizontal: 20,
@@ -642,6 +671,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   saveBtn: {
+    flexShrink: 0,
     marginHorizontal: 20,
     marginBottom: 12,
     paddingVertical: 14,
